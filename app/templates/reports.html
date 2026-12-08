@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sev, empty, busy_button %}
+{% block title %}Reports · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+{% if msg %}<p class="notice">{{ icon('check') }}<span>{{ msg }}</span></p>{% endif %}
+
+<div class="cols">
+  <section>
+    <div class="section-head"><div><h2>Generate PDF report</h2>
+      <p class="hint">The report is built from stored records only. It details <strong>confirmed</strong> findings (Verified, Remediated and Re-tested); candidates and false positives are not detailed. No CVSS score is calculated.</p></div></div>
+    <dl class="kv">
+      <dt>Confirmed findings</dt><dd><strong>{{ ready.confirmed|length }}</strong> will be included
+        {% if ready.confirmed %}<span class="hint">({% for s in ['high','medium','low'] %}{{ ready.confirmed|selectattr('severity','equalto',s)|list|length }} {{ s|title }}{% if not loop.last %}, {% endif %}{% endfor %})</span>{% endif %}</dd>
+      <dt>Candidates</dt><dd>{{ ready.candidates }} awaiting review (not included)</dd>
+      <dt>False positives</dt><dd>{{ ready.false_positives }} (counted, not detailed)</dd>
+      <dt>Dynamic testing</dt><dd>{{ "Complete" if wf.dynamic_status == 'complete' else "Pending" }}</dd>
+      <dt>Authorization</dt><dd>{% if wf.authorization_statement %}Custom statement saved{% else %}Default academic/lab statement{% endif %} · <a href="/projects/{{ project.id }}/assessment">edit</a></dd>
+    </dl>
+    {% if ready.unreviewed_severity %}
+    <p class="callout warn" style="margin-top:12px">{{ icon('alert') }}<span>{{ ready.unreviewed_severity|length }} confirmed finding(s) still use the rule-suggested severity. The report can be generated, but review severity first for a final report.</span></p>
+    {% endif %}
+    {% if ready.candidates %}
+    <p class="callout" style="margin-top:12px">{{ icon('info') }}<span>{{ ready.candidates }} candidate(s) have not been reviewed. <a href="/projects/{{ project.id }}/findings?status=candidate">Review candidates</a></span></p>
+    {% endif %}
+    <form method="post" action="/projects/{{ project.id }}/reports" class="inline" style="margin-top:14px">
+      <input type="hidden" name="return_to" value="reports">
+      {{ busy_button("Generate PDF report", "Generating PDF…", icon_name="file-text") }}
+      <span class="hint">{% if not ready.confirmed %}With no confirmed findings the report records the assessment scope and states that no findings were confirmed.{% else %}A new file is created each time; earlier reports are kept.{% endif %}</span>
+    </form>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Workflow readiness</h2></div>
+    <ul class="list-plain">
+      {% for s in ready.stages %}
+      <li><span>{% if s.state == 'done' %}<span class="dot ok"></span>{% else %}<span class="dot pending"></span>{% endif %} {{ s.name }}</span><span class="hint">{{ s.detail }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section>
+  <div class="section-head"><h2>Generated reports ({{ reports|length }})</h2></div>
+  {% if reports %}
+  <div class="table-wrap">
+  <table><thead><tr><th>Report</th><th class="num">Confirmed findings</th><th class="num">Size</th><th>SHA-256</th><th>Generated</th><th></th></tr></thead><tbody>
+  {% for r in reports %}<tr>
+    <td><a href="/projects/{{ project.id }}/reports/{{ r.id }}">{{ r.filename }}</a>{% if loop.first %} <span class="tag">latest</span>{% endif %}</td>
+    <td class="num">{{ r.findings_included }}</td><td class="num">{{ r.size_bytes | filesize }}</td>
+    <td><code title="{{ r.sha256 }}">{{ r.sha256[:12] }}…</code></td><td class="nowrap">{{ r.created_at | dt }}</td>
+    <td><a href="/projects/{{ project.id }}/reports/{{ r.id }}">{{ icon('download') }} Download PDF</a></td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+  {% else %}{{ empty("No reports generated yet.", " Generate the PDF when the findings you want to report are confirmed and their severity reviewed.") }}{% endif %}
+</section>
+{% endblock %}

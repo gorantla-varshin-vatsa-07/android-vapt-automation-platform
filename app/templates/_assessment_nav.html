@@ -1,0 +1,28 @@
+{# Shared header and tabs for every page inside one assessment. Expects: project, tab, ws (from deps.render). #}
+{% from "_macros.html" import icon %}
+<div class="ws-head">
+  <p class="crumbs"><a href="/">Dashboard</a><span class="sep">/</span><a href="/projects/{{ project.id }}/assessment">{{ project.name }}</a></p>
+  <div class="page-head" style="margin-bottom:0">
+    <div>
+      <h1>{{ project.name }} <span class="badge status-{{ project.status }}">{{ statuses[project.status] }}</span></h1>
+      <div class="ws-meta">
+        {% if project.client %}<span>Client <b>{{ project.client }}</b></span>{% endif %}
+        {% if ws and ws.app %}
+          <span>Package <b><code>{{ ws.app.package }}</code></b></span>
+          <span>Version <b>{{ ws.app.version or "-" }}</b>{% if ws.app.version_code is not none %} ({{ ws.app.version_code }}){% endif %}</span>
+          <span title="{{ ws.app.sha256 }}">SHA-256 <b><code>{{ ws.app.sha256[:16] }}…</code></b></span>
+        {% elif ws %}
+          <span>{{ ws.apks }} APK(s) uploaded{% if ws.apks %}; no valid metadata yet{% endif %}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<nav class="tabs" aria-label="Assessment sections">
+  <a href="/projects/{{ project.id }}/assessment" class="{{ 'active' if tab == 'overview' }}">Overview</a>
+  <a href="/projects/{{ project.id }}" class="{{ 'active' if tab == 'apk' }}">{{ icon('android') }}APK Analysis</a>
+  <a href="/projects/{{ project.id }}/evidence?view=static" class="{{ 'active' if tab == 'evidence' }}">Static Evidence</a>
+  <a href="/projects/{{ project.id }}/evidence?view=dynamic" class="{{ 'active' if tab == 'dynamic' }}">{{ icon('flask') }}Dynamic Analysis</a>
+  <a href="/projects/{{ project.id }}/findings" class="{{ 'active' if tab == 'findings' }}">{{ icon('bug') }}Findings</a>
+  <a href="/projects/{{ project.id }}/reports" class="{{ 'active' if tab == 'reports' }}">{{ icon('file-text') }}Reports</a>
+</nav>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - Assessment Manager</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="application/json" id="firebase-config">{{ firebase_config | safe }}</script>
+  <script type="module" src="/static/login.js"></script>
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#shield"></use></svg></span>
+        <span>Assessment Manager</span></div>
+      <h1 style="font-size:18px;margin-bottom:4px">Sign in</h1>
+      <p class="hint">Access is limited to authorised assessors. Sign-in is verified by the server.</p>
+      <div id="auth-error" class="error" hidden></div>
+      {% if "password" in providers %}
+      <form id="password-form" class="stack" data-next="{{ next_url }}">
+        <label>E-mail <input type="email" name="email" autocomplete="username" required></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+        <div><button type="submit">Sign in</button></div>
+      </form>
+      {% endif %}
+      {% if "google" in providers %}
+      <p style="margin-top:12px"><button type="button" id="google-signin" class="secondary" data-next="{{ next_url }}">Sign in with Google</button></p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

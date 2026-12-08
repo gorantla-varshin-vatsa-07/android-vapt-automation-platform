@@ -1,0 +1,24 @@
+{# Shared UI macros. Icons come from the self-hosted sprite /static/icons.svg. #}
+{% macro icon(name, cls="") -%}
+<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro sev(value, reviewed=true) -%}
+<span class="badge sev-{{ value }}">{{ value|title }}</span>{% if not reviewed %} <span class="tag" title="Rule-suggested severity; not yet reviewed by an assessor">suggested</span>{% endif %}
+{%- endmacro %}
+
+{% macro fstatus(value, labels) -%}
+<span class="badge fstatus-{{ value }}">{{ labels[value] }}</span>
+{%- endmacro %}
+
+{% macro empty(title, text="", link=None, link_label="") -%}
+<div class="empty"><strong>{{ title }}</strong>{% if text %}{{ text }}{% endif %}{% if link %} <a href="{{ link }}">{{ link_label }}</a>{% endif %}</div>
+{%- endmacro %}
+
+{% macro hash(value) -%}
+<span class="hash"><code>{{ value }}</code><button type="button" class="secondary copy-btn" data-copy="{{ value }}" title="Copy SHA-256">{{ icon('copy') }}<span>Copy</span></button></span>
+{%- endmacro %}
+
+{% macro busy_button(label, busy, cls="", icon_name=None) -%}
+<button type="submit" class="{{ cls }}" data-busy="{{ busy }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}<span>{{ label }}</span></button>
+{%- endmacro %}

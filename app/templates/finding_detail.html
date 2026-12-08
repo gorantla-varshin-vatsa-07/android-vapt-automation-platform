@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sev, busy_button %}
+{% block title %}F-{{ f.id }} · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+<p class="crumbs"><a href="/projects/{{ project.id }}/findings">Findings</a><span class="sep">/</span>F-{{ f.id }}</p>
+<h1 style="margin-bottom:8px">F-{{ f.id }}: {{ f.title }}</h1>
+<div class="lifecycle" style="margin-bottom:10px" aria-label="Finding lifecycle">
+  {% for st in ['candidate','verified','remediated','retested'] %}<span class="step {{ 'on' if f.status == st }}">{{ status_labels[st] }}</span>{% if not loop.last %}<span class="arrow">→</span>{% endif %}{% endfor %}
+  <span class="hint" style="margin-left:6px">or</span><span class="step {{ 'on' if f.status == 'false_positive' }}">{{ status_labels['false_positive'] }}</span>
+</div>
+<p><span class="badge big fstatus-{{ f.status }}">{{ status_labels[f.status] }}</span> {{ sev(f.severity, f.severity_reviewed) }}
+  {% if f.status == 'candidate' %}<span class="hint">Unverified static/dynamic signal. Review the evidence before deciding.</span>{% endif %}
+  {% if f.retest_result %}<span class="badge {{ 'insp-ok' if f.retest_result == 'fixed' else 'insp-failed' }}">Re-test: {{ "Fixed" if f.retest_result == 'fixed' else "Not Fixed" }}</span>{% endif %}</p>
+{% if error %}<p class="error">{{ icon('alert') }}<span>{{ error }}</span></p>{% endif %}
+{% if msg %}<p class="notice">{{ icon('check') }}<span>{{ msg }}</span></p>{% endif %}
+
+<section>
+  <h2>Description</h2>
+  <dl class="meta">
+    <dt>Vulnerability</dt><dd>{{ f.title }}</dd>
+    <dt>Description</dt><dd>{{ f.description }}</dd>
+    <dt>Impact</dt><dd>{{ f.impact }}</dd>
+    <dt>Affected component</dt><dd><code>{{ f.affected_component }}</code></dd>
+    <dt>Severity</dt><dd><span class="badge sev-{{ f.severity }}">{{ f.severity|title }}</span> {% if f.severity_reviewed %}(reviewed){% else %}(rule suggestion, not yet reviewed){% endif %} - {{ f.severity_rationale }}</dd>
+    <dt>Confidence</dt><dd>{{ f.confidence|title }} - {{ f.confidence_rationale }}</dd>
+    <dt>Rule</dt><dd><code>{{ f.rule_id }}</code> version {{ f.rule_version }}</dd>
+    <dt>Created</dt><dd>{{ f.created_at | dt }}</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Evidence ({{ f.evidence|length }})</h2>
+  <div class="table-wrap"><table><thead><tr><th>Type</th><th>Reference</th><th>Summary</th><th>Details (sanitised)</th></tr></thead><tbody>
+  {% for e in f.evidence %}<tr><td>{{ e.kind }}</td><td><code>{{ e.source_ref }}</code></td><td>{{ e.summary }}</td>
+    <td class="mono">{% for k, v in e.data.items() if v not in (none, '', [], {}) and k not in ('intent_filters',) %}<b>{{ k }}</b>: {{ v if v is string else v|tojson }}<br>{% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section>
+  <h2>OWASP mapping</h2>
+  <table><thead><tr><th>MASVS control</th><th>MASTG test case</th></tr></thead><tbody>
+  {% for m in f.mappings %}<tr><td><code>{{ m.masvs_id }}</code> {{ m.masvs_name }}</td><td>{% if m.mastg_id %}<code>{{ m.mastg_id }}</code> {{ m.mastg_name }}{% else %}<span class="hint">No reliable MASTG mapping</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="2">No mapping available.</td></tr>{% endfor %}</tbody></table>
+</section>
+
+{% set dyn_select %}
+  {% if dynamic %}<label>Link dynamic evidence
+    <select name="dynamic_ids" multiple size="3">{% for d in dynamic %}<option value="{{ d.id }}">#{{ d.id }} {{ d.category }} {{ d.event_type }} {{ d.data[:50] }}</option>{% endfor %}</select></label>{% endif %}
+{% endset %}
+
+{% if f.status == 'candidate' %}
+<section class="verify">
+  <h2>Manual verification</h2>
+  <div class="two-col">
+    <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/verify" class="stack">
+      <h3>Mark Verified</h3>
+      <textarea name="notes" rows="3" placeholder="How was this confirmed? (required)" required></textarea>
+      <textarea name="supporting_text" rows="2" placeholder="Supporting evidence (optional)"></textarea>
+      {{ dyn_select }}
+      <button type="submit">Mark Verified</button>
+    </form>
+    <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/false-positive" class="stack">
+      <h3>Mark False Positive</h3>
+      <textarea name="notes" rows="3" placeholder="Why is this not a vulnerability? (required)" required></textarea>
+      <textarea name="supporting_text" rows="2" placeholder="Supporting evidence (optional)"></textarea>
+      {{ dyn_select }}
+      <button type="submit" class="secondary">Mark False Positive</button>
+    </form>
+  </div>
+</section>
+{% elif f.status == 'false_positive' %}
+<section><h2>False positive</h2>
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/reopen" class="stack">
+    <textarea name="notes" rows="2" placeholder="Reason for re-opening (required)" required></textarea>
+    <button type="submit" class="secondary">Re-open as Candidate</button></form></section>
+{% endif %}
+
+<section>
+  <h2>Add supporting evidence</h2>
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/evidence" class="stack">
+    <textarea name="supporting_text" rows="2" placeholder="Evidence text (sensitive values are masked)"></textarea>
+    {{ dyn_select }}
+    <button type="submit" class="secondary">Add evidence</button></form>
+</section>
+
+{% if f.status != 'false_positive' %}
+<section>
+  <h2>Risk assessment</h2>
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/severity" class="stack">
+    <label>Severity <select name="severity">{% for s in ['high','medium','low'] %}<option value="{{ s }}" {% if s == f.severity %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>
+    <textarea name="rationale" rows="2" placeholder="Severity rationale considering exploitability and impact (required)" required></textarea>
+    <textarea name="impact" rows="2" placeholder="Impact (optional, replaces the rule's impact text)"></textarea>
+    <button type="submit">Save severity</button></form>
+  <p class="hint">Rule-suggested severity: {{ f.suggested_severity|title }}. Severity is qualitative (High / Medium / Low); no CVSS score is computed.</p>
+</section>
+
+<section>
+  <h2>Remediation</h2>
+  <p>{{ f.remediation }}</p>
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/remediation-note" class="stack">
+    <textarea name="notes" rows="2" placeholder="Remediation note (required)" required></textarea>
+    <button type="submit" class="secondary">Add remediation note</button></form>
+  {% if f.status == 'verified' or (f.status == 'retested' and f.retest_result == 'not_fixed') %}
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/remediated" class="stack" style="margin-top:10px">
+    <textarea name="notes" rows="2" placeholder="What was changed? (required)" required></textarea>
+    <button type="submit">Mark Remediated</button></form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if f.status == 'remediated' %}
+<section>
+  <h2>Re-test</h2>
+  <form method="post" action="/projects/{{ project.id }}/findings/{{ f.id }}/retest" class="stack">
+    <label>Result <select name="result"><option value="fixed">Fixed</option><option value="not_fixed">Not Fixed</option></select></label>
+    <textarea name="notes" rows="2" placeholder="Re-test notes (required)" required></textarea>
+    <textarea name="evidence_text" rows="2" placeholder="Re-test evidence (optional)"></textarea>
+    {{ dyn_select }}
+    <button type="submit">Record re-test</button></form>
+</section>
+{% endif %}
+
+{% if f.retests %}
+<section><h2>Re-test records</h2>
+  <table><thead><tr><th>Re-tested</th><th>Result</th><th>Notes</th><th>Evidence</th></tr></thead><tbody>
+  {% for r in f.retests %}<tr><td>{{ r.retested_at | dt }}</td><td>{{ "Fixed" if r.result == 'fixed' else "Not Fixed" }}</td><td>{{ r.notes }}</td><td>{{ r.evidence|length }} item(s)</td></tr>{% endfor %}
+  </tbody></table></section>
+{% endif %}
+
+<section>
+  <h2>History</h2>
+  <table><thead><tr><th>When</th><th>Action</th><th>Status</th><th>Notes</th></tr></thead><tbody>
+  {% for h in f.history %}<tr><td>{{ h.created_at | dt }}</td><td>{{ h.action.replace('_', ' ') }}</td>
+    <td>{% if h.from_status and h.from_status != h.to_status %}{{ status_labels[h.from_status] }} → {% endif %}{{ status_labels.get(h.to_status, '-') }}</td><td>{{ h.notes }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local-mode data: SQLite database, uploaded APKs, generated reports
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets and credentials - never commit
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+*-key.json
+*.pem
+*.p12
+.firebaserc
+deploy/env.yaml
+deploy/*.env
+
+# Firebase / emulator artefacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
+hosting/public/static/
+
+# Temporary files
+tmp/
+*.tmp
+.DS_Store
+
+.env
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.apk
+*.log
+data/*
+!data/.gitkeep

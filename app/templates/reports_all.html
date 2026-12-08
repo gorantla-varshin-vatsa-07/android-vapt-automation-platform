@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% set nav = "reports" %}
+{% block title %}Report Generator · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Report Generator</h1>
+    <p class="sub">Choose an assessment to generate or download its PDF report. Reports detail confirmed findings only.</p></div>
+</div>
+<section>
+  {% if rows %}
+  <div class="table-wrap">
+  <table><thead><tr><th>Assessment</th><th>Status</th><th class="num">Confirmed</th><th class="num">Candidates</th><th>Latest report</th><th class="num">Reports</th><th></th></tr></thead><tbody>
+  {% for p in rows %}<tr>
+    <td><a href="/projects/{{ p.id }}/reports"><strong>{{ p.name }}</strong></a>{% if p.client %}<div class="hint">{{ p.client }}</div>{% endif %}</td>
+    <td><span class="badge status-{{ p.status }}">{{ statuses[p.status] }}</span></td>
+    <td class="num">{{ p.confirmed }}</td><td class="num">{{ p.candidates }}</td>
+    <td>{% if p.latest %}<a href="/projects/{{ p.id }}/reports/{{ p.latest.id }}">{{ icon('download') }} {{ p.latest.created_at | dt }}</a><div class="hint">{{ p.latest.findings_included }} finding(s) · {{ p.latest.size_bytes | filesize }}</div>{% else %}<span class="hint">None yet</span>{% endif %}</td>
+    <td class="num">{{ p.report_count }}</td>
+    <td><a class="button secondary" href="/projects/{{ p.id }}/reports">Open</a></td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+  {% else %}{{ empty("No assessments yet.", " Create an assessment before generating a report.", "/projects/new", "New assessment") }}{% endif %}
+</section>
+{% endblock %}

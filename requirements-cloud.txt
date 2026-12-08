@@ -1,0 +1,11 @@
+# Runtime dependencies for the Cloud Run image (cloud mode). No test tooling.
+# Keep the shared pins identical to requirements.txt.
+fastapi==0.142.4
+uvicorn[standard]==0.41.0
+Jinja2==3.1.6
+python-multipart==0.0.32
+reportlab==5.0.1
+# cloud mode only (imported lazily; local mode never loads them)
+google-cloud-firestore==2.34.0
+google-cloud-storage==3.16.0
+firebase-admin==7.7.0

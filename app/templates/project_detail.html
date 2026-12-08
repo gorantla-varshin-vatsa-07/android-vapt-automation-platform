@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sev, empty, hash, busy_button %}
+{% set tab = "apk" %}
+{% block title %}APK Analysis · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+{% if msg %}<p class="notice">{{ icon('check') }}<span>{{ msg }}</span></p>{% endif %}
+
+<div class="cols-2">
+  <div>
+    <section id="files">
+      <div class="section-head">
+        <div><h2>Upload APK</h2>
+          <p class="hint">Max {{ max_upload_label }}. APKs are inspected read-only on upload; they are never executed or installed. Source and configuration files are also accepted as supporting material.</p></div>
+      </div>
+      {% if upload_error %}<p class="error">{{ icon('alert') }}<span>{{ upload_error }}</span></p>{% endif %}
+      <form method="post" action="/projects/{{ project.id }}/files" enctype="multipart/form-data" class="stack" style="max-width:none"
+            data-validate="upload" data-allowed="{{ allowed_extensions | join(',') }}" data-max-bytes="{{ max_upload_bytes }}">
+        <div class="dropzone">
+          <span class="dz-icon">{{ icon('upload') }}</span>
+          <div class="dz-text"><strong>Drop an APK here or choose a file</strong>
+            <span class="hint dz-file">No file selected</span></div>
+          <input type="file" name="file" required aria-label="File to upload">
+          {{ busy_button("Upload and inspect", "Uploading and inspecting…", icon_name="upload") }}
+        </div>
+        <p class="field-error" hidden></p>
+      </form>
+      <details style="margin-top:10px"><summary class="hint">Accepted file types</summary>
+        <p class="hint" style="margin-top:6px">{{ allowed_extensions | join(", ") }}</p></details>
+
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <div class="section-head"><h2>Application metadata</h2></div>
+      {% for a in apks %}
+        {% if a.status == 'ok' %}{% set m = a.metadata %}
+        <dl class="kv" style="grid-template-columns:120px minmax(0,1fr)">
+          <dt>Application</dt><dd>{{ m.application_name or "-" }}</dd>
+          <dt>Package</dt><dd><code>{{ m.package_name }}</code></dd>
+          <dt>Version</dt><dd>{{ m.version_name or "-" }} (code {{ m.version_code if m.version_code is not none else "-" }})</dd>
+          <dt>SDK</dt><dd>min {{ m.min_sdk or "-" }} · target {{ m.target_sdk or "-" }}</dd>
+          <dt>Signing</dt><dd>v1 files: {{ m.archive.v1_signature_files | length }} · v2+ block: {{ "yes" if m.archive.has_apk_signing_block else "no" }}</dd>
+          <dt>Components</dt><dd>{{ m.activities|length }} activities · {{ m.services|length }} services · {{ m.receivers|length }} receivers · {{ m.providers|length }} providers</dd>
+          <dt>Permissions</dt><dd>{{ m.permissions|length }} requested</dd>
+          <dt>SHA-256</dt><dd>{{ hash(m.sha256) }}<div class="hint">{{ "Matches the hash recorded at upload" if m.sha256_matches_upload else "Does not match the upload hash" }}</div></dd>
+          <dt>File</dt><dd><a href="/projects/{{ project.id }}/files/{{ a.file.id }}">{{ a.file.original_name }}</a></dd>
+        </dl>
+        {% if not loop.last %}<hr style="border:none;border-top:1px solid var(--line-2);margin:14px 0">{% endif %}
+        {% else %}<p class="error">{{ icon('x-circle') }}<span>Inspection failed for {{ a.file.original_name }}: {{ a.error }}</span></p>{% endif %}
+      {% else %}
+        {{ empty("No APK metadata yet.", " Metadata appears here after a valid APK is uploaded.") }}
+      {% endfor %}
+    </section>
+  </div>
+</div>
+
+<section id="uploaded">
+  <div class="section-head"><h2>Uploaded files</h2></div>
+      {% if files %}
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th class="num">Size</th><th>SHA-256</th><th>Inspection</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>
+        {% for f in files %}
+          <tr>
+            <td><a href="/projects/{{ project.id }}/files/{{ f.id }}">{{ f.original_name }}</a><div class="hint">{{ f.content_type }}</div></td>
+            <td class="num">{{ f.size_bytes | filesize }}</td>
+            <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
+            <td>{% if f.inspection_status %}<span class="badge insp-{{ f.inspection_status }}">{{ f.inspection_status }}</span>{% else %}<span class="hint">not applicable</span>{% endif %}</td>
+            <td class="nowrap">{{ f.uploaded_at | dt }}</td>
+            <td class="row-actions">
+              <a href="/projects/{{ project.id }}/files/{{ f.id }}/download">{{ icon('download') }} Download</a>
+              <form method="post" action="/projects/{{ project.id }}/files/{{ f.id }}/delete" data-confirm="Delete {{ f.original_name }}? Its static evidence is removed; findings keep their records."><button class="link danger" type="submit">Delete</button></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}{{ empty("No files uploaded.", " Upload the APK you are authorised to assess to begin.") }}{% endif %}
+</section>
+
+<section id="static">
+  <div class="section-head">
+    <div><h2>Static analysis</h2>
+      <p class="hint">Extracts code evidence read-only and evaluates the versioned rules. Rules create <strong>Candidate</strong> findings only; nothing is verified automatically.</p></div>
+    {% if apks %}
+    <form method="post" action="/projects/{{ project.id }}/static-analysis" class="inline">
+      <input type="hidden" name="return_to" value="apk">
+      <span class="busy-note" hidden>Analysing. This usually takes a few seconds and can take up to a minute for large APKs.</span>
+      {{ busy_button("Run static analysis", "Analysing…", icon_name="play") }}
+    </form>
+    {% endif %}
+  </div>
+  {% if not apks %}
+    <p class="unavailable"><b>Not available yet.</b> Upload a valid APK first; static analysis reads the stored APK.</p>
+  {% elif last_run %}{% set s = last_run.summary %}
+    <dl class="kv">
+      <dt>Last run</dt><dd>{{ last_run.finished_at | dt }} · rule catalog {{ last_run.catalog_version }}</dd>
+      <dt>Result</dt><dd>{{ s.created }} new candidate(s), {{ s.duplicates }} already recorded, {{ s.suppressed }} signal(s) suppressed, {{ s.evaluated | length }} rule(s) evaluated</dd>
+      {% if s.skipped %}<dt>Rules skipped</dt><dd>{% for k, v in s.skipped.items() %}<code>{{ k }}</code> {{ v }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+      {% if s.errors %}<dt>Rule errors</dt><dd class="error">{% for k, v in s.errors.items() %}{{ k }}: {{ v }}<br>{% endfor %}</dd>{% endif %}
+    </dl>
+  {% else %}
+    {{ empty("Static analysis has not been run.", " Run it to extract code evidence and evaluate the rules.") }}
+  {% endif %}
+
+  {% if candidates %}
+  <h3>Analysis results <span class="hint">({{ candidates|length }} finding(s), highest severity first)</span></h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>ID</th><th>Finding</th><th>Severity</th><th>Confidence</th><th>Affected component</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for f in candidates %}
+      <tr>
+        <td class="nowrap"><a href="/projects/{{ project.id }}/findings/{{ f.id }}">F-{{ f.id }}</a></td>
+        <td><a href="/projects/{{ project.id }}/findings/{{ f.id }}">{{ f.title }}</a>
+          <details><summary class="hint">Impact and remediation</summary>
+            <p><b>Impact.</b> {{ f.impact }}</p><p><b>Remediation.</b> {{ f.remediation }}</p>
+            <p class="hint">Evidence: <a href="/projects/{{ project.id }}/findings/{{ f.id }}">open the finding</a> · rule <code>{{ f.rule_id }}</code> v{{ f.rule_version }}</p></details></td>
+        <td>{{ sev(f.severity, f.severity_reviewed) }}</td>
+        <td>{{ f.confidence|title }}</td>
+        <td><code>{{ f.affected_component }}</code></td>
+        <td><span class="badge fstatus-{{ f.status }}">{{ f.status.replace('_', ' ')|title }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+
+<h2 style="margin:24px 0 10px">Assessment record</h2>
+<div class="cols-2">
+  <section id="status">
+    <div class="section-head"><h2>Status</h2></div>
+    {% if status_error %}<p class="error">{{ icon('alert') }}<span>{{ status_error }}</span></p>{% endif %}
+    <form method="post" action="/projects/{{ project.id }}/status" class="inline">
+      <select name="status" aria-label="Assessment status">
+        {% for key, label in statuses.items() %}<option value="{{ key }}" {% if key == project.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="secondary">Update status</button>
+    </form>
+    <ul class="history">
+      {% for h in history %}<li>{{ h.changed_at | dt }}: {% if h.old_status %}{{ statuses.get(h.old_status, h.old_status) }} → {% endif %}{{ statuses.get(h.new_status, h.new_status) }}</li>{% endfor %}
+    </ul>
+    <dl class="kv" style="margin-top:12px">
+      <dt>Created</dt><dd>{{ project.created_at | dt }}</dd>
+      <dt>Updated</dt><dd>{{ project.updated_at | dt }}</dd>
+    </dl>
+    {% if project.description %}<p class="description" style="margin-top:10px">{{ project.description }}</p>{% endif %}
+    <form method="post" action="/projects/{{ project.id }}/delete" data-confirm="Delete this project and all its files?" style="margin-top:14px">
+      <button class="danger" type="submit">Delete assessment</button></form>
+  </section>
+
+  <section id="notes">
+    <div class="section-head"><h2>{{ icon('notes') }} Notes</h2></div>
+    {% if note_error %}<p class="error">{{ icon('alert') }}<span>{{ note_error }}</span></p>{% endif %}
+    <form method="post" action="/projects/{{ project.id }}/notes" class="stack">
+      <textarea name="body" rows="3" placeholder="Add a note…" required></textarea>
+      <div><button type="submit" class="secondary">Add note</button></div>
+    </form>
+    {% for n in notes %}
+    <article class="note">
+      <div class="note-head"><span>{{ n.created_at | dt }}</span>
+        <form method="post" action="/projects/{{ project.id }}/notes/{{ n.id }}/delete" data-confirm="Delete this note?"><button class="link danger" type="submit">Delete</button></form></div>
+      <p>{{ n.body }}</p>
+    </article>
+    {% else %}<p class="hint" style="margin-top:10px">No notes yet.</p>{% endfor %}
+  </section>
+</div>
+
+<details class="panel" id="results" {% if result_error or results %}open{% endif %}>
+  <summary>Manual results (legacy) <span class="hint">· free-form records with the original five-level scale; not part of the findings workflow or the PDF report</span></summary>
+  <div class="section-head" style="justify-content:flex-end">
+    <div class="actions"><a href="/projects/{{ project.id }}/export?format=csv">Export CSV</a><a href="/projects/{{ project.id }}/export?format=json">Export JSON</a></div>
+  </div>
+  {% if result_error %}<p class="error">{{ icon('alert') }}<span>{{ result_error }}</span></p>{% endif %}
+  <form method="post" action="/projects/{{ project.id }}/results" class="grid-form">
+    <input name="title" placeholder="Title" required maxlength="200" aria-label="Title">
+    <input name="category" placeholder="Category" aria-label="Category">
+    <select name="severity" aria-label="Severity">{% for key, label in severities.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+    <select name="file_id" aria-label="File"><option value="">No file</option>{% for f in files %}<option value="{{ f.id }}">{{ f.original_name }}</option>{% endfor %}</select>
+    <textarea name="detail" placeholder="Detail" rows="2" aria-label="Detail"></textarea>
+    <button type="submit" class="secondary">Add result</button>
+  </form>
+  {% if results %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Title</th><th>Category</th><th>Severity</th><th>File</th><th>Detail</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+    {% for r in results %}
+      <tr>
+        <td>{{ r.id }}</td><td>{{ r.title }}</td><td>{{ r.category or "-" }}</td>
+        <td><span class="badge sev-{{ r.severity }}">{{ severities[r.severity] }}</span></td>
+        <td>{{ r.file_name or "-" }}</td><td>{{ r.detail or "-" }}</td><td class="nowrap">{{ r.created_at | dt }}</td>
+        <td><form method="post" action="/projects/{{ project.id }}/results/{{ r.id }}/delete" data-confirm="Delete this manual result?"><button class="link danger" type="submit">Delete</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="hint" style="margin-top:10px">No results recorded.</p>{% endif %}
+</details>
+{% endblock %}

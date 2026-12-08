@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Error {{ status_code }} · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Error {{ status_code }}</h1></div></div>
+<section style="max-width:720px">
+<p class="error">{{ icon('alert') }}<span>{{ detail }}</span></p>
+<p><a href="/" class="button">Back to dashboard</a></p>
+</section>
+{% endblock %}

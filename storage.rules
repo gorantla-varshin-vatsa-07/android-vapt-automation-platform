@@ -1,0 +1,11 @@
+rules_version = '2';
+// APKs, evidence and reports are private. The browser never reads or writes Cloud Storage directly:
+// downloads are streamed by the authenticated backend (or via short-lived signed URLs it mints
+// after its ownership check). Deny every client SDK request.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

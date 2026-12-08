@@ -1,0 +1,7 @@
+<ol class="pipeline">
+  {% for s in stages %}
+  <li class="stage {{ s.state }}{% if s.current %} current{% endif %}" title="{{ s.detail }}">
+    <span class="stage-name">{{ s.name }}</span><span class="stage-detail">{{ s.detail }}</span>
+  </li>
+  {% endfor %}
+</ol>

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ file.original_name }} · Assessment Manager{% endblock %}
+{% from "_macros.html" import icon, hash %}
+{% set tab = "apk" %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+<p class="crumbs"><a href="/projects/{{ project.id }}">APK Analysis</a><span class="sep">/</span>{{ file.original_name }}</p>
+<section>
+<div class="section-head"><h2>{{ file.original_name }}</h2></div>
+<dl class="meta">
+  <dt>Size</dt><dd>{{ file.size_bytes | filesize }} ({{ file.size_bytes }} bytes)</dd>
+  <dt>Content type</dt><dd>{{ file.content_type }}</dd>
+  <dt>SHA-256</dt><dd>{{ hash(file.sha256) }}</dd>
+  <dt>Stored as</dt><dd><code>{{ file.stored_name }}</code></dd>
+  <dt>Uploaded</dt><dd>{{ file.uploaded_at | dt }}</dd>
+</dl>
+<p class="actions"><a href="/projects/{{ project.id }}/files/{{ file.id }}/download">Download</a>
+{% if inspectable %} · <a href="/projects/{{ project.id }}/files/{{ file.id }}/inspection">Inspection JSON</a>
+ · <a href="/projects/{{ project.id }}/files/{{ file.id }}/manifest-evidence">Manifest evidence JSON</a>{% endif %}</p>
+</section>
+
+{% if inspectable %}
+<section>
+  <div class="section-head"><h2>Read-only inspection</h2>
+    <form method="post" action="/projects/{{ project.id }}/files/{{ file.id }}/inspect"><button type="submit" class="secondary" data-busy="Inspecting…">{{ icon('refresh') }}<span>Re-inspect</span></button></form></div>
+  {% set meta = inspections.get('apk_metadata') %}
+  {% if meta and meta.status == 'ok' %}{% set m = meta.metadata %}
+  <dl class="meta">
+    <dt>Package</dt><dd><code>{{ m.package_name }}</code></dd>
+    <dt>Application name</dt><dd>{{ m.application_name or "-" }}</dd>
+    <dt>Version</dt><dd>{{ m.version_name or "-" }} (code {{ m.version_code if m.version_code is not none else "-" }})</dd>
+    <dt>SDK</dt><dd>min {{ m.min_sdk or "-" }} · target {{ m.target_sdk or "-" }}</dd>
+    <dt>SHA-256 verified</dt><dd>{{ "yes" if m.sha256_matches_upload else "no" }}</dd>
+    <dt>Signing</dt><dd>v1 files: {{ m.archive.v1_signature_files | length }} · v2+ block: {{ "yes" if m.archive.has_apk_signing_block else "no" }}</dd>
+    <dt>Components</dt><dd>{{ m.activities|length }} activities · {{ m.services|length }} services · {{ m.receivers|length }} receivers · {{ m.providers|length }} providers</dd>
+    <dt>Permissions</dt><dd>{% for p in m.permissions %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}</dd>
+  </dl>
+  {% elif meta %}<p class="error">{{ icon('x-circle') }}<span>Inspection failed: {{ meta.error }}</span></p>{% endif %}
+
+  {% set ev = inspections.get('manifest_security_evidence') %}
+  {% if ev and ev.status == 'ok' %}{% set e = ev.metadata %}
+  <h3>Manifest security evidence</h3>
+  <p class="hint">Evidence only. No findings are generated at this stage.</p>
+  <div class="table-wrap"><table style="margin-bottom:12px">
+    <thead><tr><th>Setting</th><th>Declared</th><th>Effective</th><th>Basis</th></tr></thead>
+    <tbody>
+    {% for key, item in e.application.items() %}
+      <tr><td><code>{{ item.evidence_id }}</code></td>
+        <td>{{ item.declared_value if item.declared else "not declared" }}</td>
+        <td>{{ "unknown" if item.effective is none else item.effective }}</td><td>{{ item.basis }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="table-wrap"><table style="margin-bottom:12px">
+    <thead><tr><th>Type</th><th>Exported components</th></tr></thead>
+    <tbody>{% for kind, names in e.exported_components.items() %}
+      <tr><td>{{ kind }}</td><td>{% for n in names %}<code>{{ n }}</code>{% if not loop.last %}<br>{% endif %}{% else %}-{% endfor %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif ev %}<p class="error">Manifest evidence failed: {{ ev.error }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,212 @@
+{
+  "catalog_version": "1.0.0",
+  "rules": [
+    {
+      "id": "DEBUGGABLE", "version": "1.0.0", "category": "manifest",
+      "title": "Application is debuggable",
+      "description": "The manifest marks the application as debuggable (android:debuggable). On a device with ADB access, a debuggable app can be attached to with a debugger and its private data and code executed in its context (run-as).",
+      "impact": "An attacker with physical or ADB access can inspect memory, bypass client-side controls and read the app's private storage.",
+      "evidence_requirements": ["manifest_security_evidence"],
+      "default_severity": "high",
+      "confidence_logic": "High when android:debuggable is declared true; low when it is declared through an unresolved resource reference.",
+      "remediation": "Remove android:debuggable from the manifest (or set it to false) for release builds and let the build system control it (debuggable false in release buildTypes). Verify the signed release APK.",
+      "owasp": {"default": [{"masvs": "MASVS-RESILIENCE-4", "mastg": "MASTG-TEST-0226"}]}
+    },
+    {
+      "id": "BACKUP_ENABLED", "version": "1.0.0", "category": "manifest",
+      "title": "Application data backup is enabled",
+      "description": "android:allowBackup is effectively true, so app data can be included in cloud backups and device-to-device transfers. This warrants review of whether sensitive files are excluded.",
+      "impact": "Sensitive data in the app sandbox (tokens, databases, preferences) may be copied off the device through backup or transfer channels.",
+      "evidence_requirements": ["manifest_security_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "Medium when backup is explicitly enabled without exclusion rules; low when it is only the platform default or when backup/data-extraction rules exist.",
+      "remediation": "Set android:allowBackup=\"false\" if backups are not needed, or define android:fullBackupContent and android:dataExtractionRules that exclude credentials, tokens, keys and databases containing personal data.",
+      "owasp": {"default": [{"masvs": "MASVS-STORAGE-2", "mastg": "MASTG-TEST-0262"}]}
+    },
+    {
+      "id": "CLEARTEXT_TRAFFIC", "version": "1.0.0", "category": "manifest",
+      "title": "Cleartext network traffic is permitted",
+      "description": "The application configuration permits unencrypted HTTP traffic, either through android:usesCleartextTraffic, the platform default for its target SDK, or its network security configuration.",
+      "impact": "Data sent over cleartext connections can be read or modified by anyone on the network path (for example on public Wi-Fi).",
+      "evidence_requirements": ["manifest_security_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High when cleartext is declared explicitly or http:// endpoints are referenced in app code; medium when it is the platform default.",
+      "remediation": "Set android:usesCleartextTraffic=\"false\" and use a network security configuration with cleartextTrafficPermitted=\"false\". If specific legacy hosts need HTTP, allow cleartext only for those domains and migrate them to HTTPS.",
+      "owasp": {"default": [{"masvs": "MASVS-NETWORK-1", "mastg": "MASTG-TEST-0235"}]}
+    },
+    {
+      "id": "EXPORTED_COMPONENT", "version": "1.0.0", "category": "manifest",
+      "title": "Exported component requires access-control review",
+      "description": "The component is exported and not protected by a signature-level or system permission, so other apps on the device can start or bind to it. Being exported is not a vulnerability by itself; the tester must check whether it exposes sensitive functionality or data.",
+      "impact": "If the component performs sensitive actions or returns data without validating the caller, other apps can invoke it (intent spoofing, data leakage, unauthorized actions).",
+      "evidence_requirements": ["manifest_security_evidence"],
+      "default_severity": "low",
+      "confidence_logic": "Low to medium: confirms reachability only. Higher for providers and services without permissions, lower for receivers that only handle protected system broadcasts.",
+      "remediation": "Set android:exported=\"false\" unless other apps must use the component. Otherwise protect it with a custom permission using protectionLevel=\"signature\", validate all incoming intent data, and avoid returning sensitive data to untrusted callers.",
+      "owasp": {
+        "activity": [{"masvs": "MASVS-PLATFORM-1", "mastg": "MASTG-TEST-0364"}],
+        "service": [{"masvs": "MASVS-PLATFORM-1", "mastg": "MASTG-TEST-0365"}],
+        "receiver": [{"masvs": "MASVS-PLATFORM-1", "mastg": "MASTG-TEST-0366"}],
+        "provider": [{"masvs": "MASVS-PLATFORM-1", "mastg": "MASTG-TEST-0355"}]
+      }
+    },
+    {
+      "id": "PERMISSION_REVIEW", "version": "1.0.0", "category": "manifest",
+      "title": "Permission requires security and privacy review",
+      "description": "The application requests a permission that grants access to sensitive data or capabilities, or declares a custom permission with a weak protection level. The tester should confirm the permission is necessary for the app's functionality.",
+      "impact": "Unnecessary sensitive permissions enlarge the data exposed if the app is compromised and may violate data-minimisation expectations.",
+      "evidence_requirements": ["manifest_security_evidence"],
+      "default_severity": "low",
+      "confidence_logic": "Low: a requested permission is a review signal, not proof of misuse. Medium for high-risk special permissions.",
+      "remediation": "Remove permissions the app does not need, request runtime permissions only when the feature is used, prefer less privileged alternatives (for example the photo picker instead of storage access), and protect custom permissions with protectionLevel=\"signature\".",
+      "owasp": {
+        "default": [{"masvs": "MASVS-PRIVACY-1", "mastg": "MASTG-TEST-0254"}],
+        "custom_permission": [{"masvs": "MASVS-PLATFORM-1", "mastg": "MASTG-TEST-0024"}]
+      }
+    },
+    {
+      "id": "HARDCODED_SECRET", "version": "1.0.0", "category": "secrets",
+      "title": "Potential hardcoded secret",
+      "description": "A value embedded in the application looks like a password, API key, access token or other secret, based on several independent signals (format, name, entropy, value shape and code context).",
+      "impact": "Anyone with the APK can extract embedded secrets and use them to access backend services or user data.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "Score from independent signals: known token format, sensitive variable/key name, sensitive call context, entropy and value shape. Placeholders, natural language and identifiers are suppressed.",
+      "remediation": "Remove the secret from the app package. Rotate it, keep secrets on the server, and use short-lived tokens obtained after authentication. If a key must be on-device, generate it in the Android Keystore.",
+      "owasp": {"default": [{"masvs": "MASVS-STORAGE-1", "mastg": null}]}
+    },
+    {
+      "id": "WEAK_CIPHER_ALGORITHM", "version": "1.0.0", "category": "crypto",
+      "title": "Broken symmetric encryption algorithm",
+      "description": "The code requests a broken or deprecated cipher (DES, 3DES, RC4, RC2 or Blowfish) from a cryptographic API.",
+      "impact": "Data protected with broken algorithms can be decrypted or forged by an attacker with access to the ciphertext.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High when the algorithm is a resolved argument of Cipher/KeyGenerator/SecretKeyFactory/SecretKeySpec; low when only a full transformation string is present without a traced call site.",
+      "remediation": "Use AES-GCM (or ChaCha20-Poly1305) with keys from the Android Keystore.",
+      "owasp": {"default": [{"masvs": "MASVS-CRYPTO-1", "mastg": "MASTG-TEST-0221"}]}
+    },
+    {
+      "id": "ECB_MODE", "version": "1.0.0", "category": "crypto",
+      "title": "Insecure ECB block cipher mode",
+      "description": "A block cipher is used in ECB mode, either explicitly or through a transformation without a mode (which defaults to ECB).",
+      "impact": "ECB encrypts identical blocks to identical ciphertext, revealing patterns in the data.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High for an explicit /ECB/ transformation; medium when the mode is omitted and the provider default applies.",
+      "remediation": "Use an authenticated mode such as AES/GCM/NoPadding with a unique IV per message.",
+      "owasp": {"default": [{"masvs": "MASVS-CRYPTO-1", "mastg": "MASTG-TEST-0232"}]}
+    },
+    {
+      "id": "WEAK_HASH", "version": "1.0.0", "category": "crypto",
+      "title": "Weak hash algorithm in a security-sensitive context",
+      "description": "MD5 or SHA-1 is used through MessageDigest or a signature algorithm in code whose context suggests a security purpose.",
+      "impact": "MD5 and SHA-1 are vulnerable to collision attacks; using them for integrity, signatures or password storage weakens those protections.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High for signature algorithms; medium when names around the call indicate a security purpose; low when the purpose cannot be determined. Library code and clearly non-security uses (caches, checksums) are suppressed.",
+      "remediation": "Use SHA-256 or stronger for integrity and signatures, and a dedicated password hashing function (PBKDF2, scrypt, Argon2) for passwords.",
+      "owasp": {"default": [{"masvs": "MASVS-CRYPTO-1", "mastg": "MASTG-TEST-0014"}]}
+    },
+    {
+      "id": "STATIC_IV", "version": "1.0.0", "category": "crypto",
+      "title": "Static or hardcoded initialization vector",
+      "description": "An IvParameterSpec or GCMParameterSpec is built from constant bytes (a literal array, an all-zero array or a string).",
+      "impact": "Reusing an IV with the same key breaks the confidentiality of CBC and the security of GCM/CTR entirely.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High when the IV argument is resolved to constant bytes at the call site.",
+      "remediation": "Generate a fresh random IV for every encryption with SecureRandom (or let the Cipher generate it) and store it alongside the ciphertext.",
+      "owasp": {"default": [{"masvs": "MASVS-CRYPTO-1", "mastg": "MASTG-TEST-0309"}]}
+    },
+    {
+      "id": "HARDCODED_CRYPTO_KEY", "version": "1.0.0", "category": "crypto",
+      "title": "Hardcoded cryptographic key",
+      "description": "A SecretKeySpec (or password-based key) is created from constant bytes embedded in the code.",
+      "impact": "Anyone with the APK can recover the key and decrypt or forge all data protected by it.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "high",
+      "confidence_logic": "High when the key argument resolves to a string literal or literal array at the call site.",
+      "remediation": "Generate keys in the Android Keystore (KeyGenerator with KeyGenParameterSpec) or derive them from user secrets with PBKDF2 and a random salt; never ship keys in the APK.",
+      "owasp": {"default": [{"masvs": "MASVS-CRYPTO-2", "mastg": "MASTG-TEST-0212"}]}
+    },
+    {
+      "id": "INSECURE_CRYPTO_CONFIG", "version": "1.0.0", "category": "crypto",
+      "title": "Insecure cryptographic configuration",
+      "description": "A cryptographic API is configured insecurely: a fixed SecureRandom seed, RSA without padding, an insufficient key size or a low PBKDF iteration count.",
+      "impact": "The protection offered by the primitive is reduced to the point where keys or plaintext may be recoverable.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High when the insecure parameter is a resolved literal at the call site.",
+      "remediation": "Do not seed SecureRandom manually, use RSA with OAEP padding, use at least 128-bit symmetric and 2048-bit RSA keys, and use at least 10,000 PBKDF2 iterations (preferably far more).",
+      "owasp": {
+        "default": [{"masvs": "MASVS-CRYPTO-1", "mastg": null}],
+        "key_size": [{"masvs": "MASVS-CRYPTO-2", "mastg": "MASTG-TEST-0208"}],
+        "rsa_no_padding": [{"masvs": "MASVS-CRYPTO-1", "mastg": "MASTG-TEST-0014"}]
+      }
+    },
+    {
+      "id": "WEBVIEW_JAVASCRIPT_INTERFACE", "version": "1.0.0", "category": "webview",
+      "title": "Java object exposed to WebView JavaScript",
+      "description": "addJavascriptInterface exposes a Java object to JavaScript running in a WebView.",
+      "impact": "If the WebView loads untrusted or cleartext content, injected JavaScript can call the exposed methods (and on API < 17 reach arbitrary Java code through reflection).",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "Medium when the interface is registered; high when JavaScript is also enabled and the class loads cleartext or file URLs.",
+      "remediation": "Expose only the minimal @JavascriptInterface methods, load only trusted HTTPS content in WebViews that have interfaces, and remove the interface when not required (consider WebMessageListener with origin allow-lists).",
+      "owasp": {"default": [{"masvs": "MASVS-PLATFORM-2", "mastg": "MASTG-TEST-0033"}]}
+    },
+    {
+      "id": "WEBVIEW_FILE_ACCESS", "version": "1.0.0", "category": "webview",
+      "title": "WebView allows access to local files",
+      "description": "A WebView enables file access settings (setAllowFileAccess, setAllowFileAccessFromFileURLs or setAllowUniversalAccessFromFileURLs).",
+      "impact": "Content loaded from file:// URLs may read other local files or exfiltrate them to remote origins.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "High for universal/file-URL access; low for setAllowFileAccess(true) alone.",
+      "remediation": "Disable file access (setAllowFileAccess(false), setAllowFileAccessFromFileURLs(false), setAllowUniversalAccessFromFileURLs(false)) and use WebViewAssetLoader to serve local content over https://appassets.androidplatform.net.",
+      "owasp": {"default": [{"masvs": "MASVS-PLATFORM-2", "mastg": "MASTG-TEST-0252"}]}
+    },
+    {
+      "id": "WEBVIEW_INSECURE_SETTINGS", "version": "1.0.0", "category": "webview",
+      "title": "Insecure WebView configuration",
+      "description": "A WebView is configured insecurely: SSL errors are ignored, mixed content is always allowed, remote debugging is enabled, or JavaScript is enabled while cleartext URLs are loaded.",
+      "impact": "Depending on the setting, network attackers can inject content into the WebView or the WebView can be inspected and controlled through debugging.",
+      "evidence_requirements": ["code_evidence"],
+      "default_severity": "medium",
+      "confidence_logic": "Medium to high depending on whether the insecure value is a resolved literal.",
+      "remediation": "Never call SslErrorHandler.proceed() for untrusted errors, use MIXED_CONTENT_NEVER_ALLOW, enable WebView debugging only in debug builds, and load only HTTPS content when JavaScript is enabled.",
+      "owasp": {
+        "default": [{"masvs": "MASVS-PLATFORM-2", "mastg": "MASTG-TEST-0031"}],
+        "ssl_error": [{"masvs": "MASVS-NETWORK-1", "mastg": "MASTG-TEST-0284"}],
+        "debugging": [{"masvs": "MASVS-RESILIENCE-4", "mastg": "MASTG-TEST-0227"}],
+        "mixed_content": [{"masvs": "MASVS-NETWORK-1", "mastg": null}]
+      }
+    },
+    {
+      "id": "SENSITIVE_DATA_IN_LOGS", "version": "1.0.0", "category": "dynamic",
+      "title": "Sensitive data written to logs",
+      "description": "Imported Logcat observations contain values in credential, token or account-data positions (detected and masked on import, or redacted by the tester).",
+      "impact": "Logs can be read by tools with log access, collected in crash reports or bug reports, and retained outside the app's control.",
+      "evidence_requirements": ["dynamic:logcat"],
+      "default_severity": "medium",
+      "confidence_logic": "High for passwords, tokens and session identifiers with a value present; medium for account data such as e-mail addresses. Keywords without a value never produce a finding.",
+      "remediation": "Remove logging of sensitive values, strip debug/verbose logging from release builds (for example with R8 rules for android.util.Log), and log only non-identifying event information.",
+      "owasp": {"default": [{"masvs": "MASVS-STORAGE-2", "mastg": "MASTG-TEST-0203"}]}
+    },
+    {
+      "id": "SENSITIVE_DATA_IN_LOCAL_STORAGE", "version": "1.0.0", "category": "dynamic",
+      "title": "Sensitive data stored unencrypted on the device",
+      "description": "Imported storage observations (SharedPreferences, SQLite or files) contain credential, token or account-data values in plaintext.",
+      "impact": "Data stored unencrypted can be read from backups, rooted devices or through other vulnerabilities that expose the app sandbox.",
+      "evidence_requirements": ["dynamic:shared_preferences|sqlite|file_storage"],
+      "default_severity": "medium",
+      "confidence_logic": "High for passwords and tokens with a value present; medium for account data.",
+      "remediation": "Avoid storing secrets; if necessary encrypt them with a key from the Android Keystore (for example with Jetpack Security / Tink) and exclude them from backups.",
+      "owasp": {
+        "default": [{"masvs": "MASVS-STORAGE-1", "mastg": "MASTG-TEST-0207"}],
+        "shared_preferences": [{"masvs": "MASVS-STORAGE-1", "mastg": "MASTG-TEST-0287"}]
+      }
+    }
+  ]
+}

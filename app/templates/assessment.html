@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty, busy_button %}
+{% set tab = "overview" %}
+{% block title %}Overview · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+{% if msg %}<p class="notice">{{ icon('check') }}<span>{{ msg }}</span></p>{% endif %}
+
+<section>
+  <div class="section-head"><h2>Assessment workflow</h2>
+    <span class="hint">Each stage is computed from stored records.</span></div>
+  {% include "_pipeline.html" %}
+</section>
+
+<div class="cols">
+  <div>
+    <section>
+      <div class="section-head"><h2>Findings</h2>
+        <div class="actions"><a href="/projects/{{ project.id }}/findings">Open findings</a></div></div>
+      {% set total = counts.values() | sum %}
+      {% if total %}
+      <div class="metrics compact" style="margin:0">
+        {% for key, label in [('candidate','Candidate'),('verified','Verified'),('false_positive','False Positive'),('remediated','Remediated'),('retested','Re-tested')] %}
+        <a class="metric" href="/projects/{{ project.id }}/findings?status={{ key }}"><span class="label">{{ label }}</span><span class="value">{{ counts[key] }}</span></a>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin:10px 0 0">Candidates are unverified rule output. Only Verified, Remediated and Re-tested findings appear in the report.</p>
+      {% else %}
+      {{ empty("No findings yet.", " Findings are created only from stored evidence by running static analysis.", "/projects/" ~ project.id ~ "#static", "Go to APK Analysis") }}
+      {% endif %}
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Static analysis</h2>
+        <div class="actions"><a href="/projects/{{ project.id }}#static">{{ icon('android') }} APK Analysis</a></div></div>
+      <p class="hint">Extracts code evidence read-only and evaluates {{ rules|length }} versioned rules. Rules create <strong>Candidate</strong> findings only; nothing is verified automatically.</p>
+      {% if last_run %}{% set s = last_run.summary %}
+      <dl class="kv">
+        <dt>Last run</dt><dd>{{ last_run.finished_at | dt }} (catalog {{ last_run.catalog_version }})</dd>
+        <dt>Result</dt><dd>{{ s.created }} new candidate(s), {{ s.duplicates }} duplicate(s) skipped, {{ s.suppressed }} signal(s) suppressed</dd>
+        <dt>Rules evaluated</dt><dd>{{ s.evaluated | length }}</dd>
+        {% if s.skipped %}<dt>Rules skipped</dt><dd>{% for k, v in s.skipped.items() %}<code>{{ k }}</code>: {{ v }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+        {% if s.errors %}<dt>Rule errors</dt><dd class="error">{% for k, v in s.errors.items() %}{{ k }}: {{ v }}<br>{% endfor %}</dd>{% endif %}
+      </dl>
+      {% elif apks %}
+      <form method="post" action="/projects/{{ project.id }}/static-analysis" class="inline">
+        <span class="hint">Static analysis has not been run.</span>
+        {{ busy_button("Run static analysis", "Analysing…", icon_name="play") }}</form>
+      {% else %}<p class="unavailable"><b>Not available yet.</b> Upload a valid APK on the <a href="/projects/{{ project.id }}">APK Analysis</a> page first.</p>{% endif %}
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Scope and authorization</h2></div>
+      <form method="post" action="/projects/{{ project.id }}/workflow/authorization" class="stack" style="max-width:none">
+        <textarea name="statement" rows="3" placeholder="Authorization statement for the report (leave empty to use the default academic/lab statement)">{{ wf.authorization_statement }}</textarea>
+        <div><button type="submit" class="secondary">Save statement</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <div class="section-head"><h2>Application</h2></div>
+      {% for a in apks %}
+        {% if a.status == 'ok' %}{% set m = a.metadata %}
+        <dl class="kv" style="grid-template-columns:90px minmax(0,1fr)">
+          <dt>Application</dt><dd>{{ m.application_name or "-" }}</dd>
+          <dt>Package</dt><dd><code>{{ m.package_name }}</code></dd>
+          <dt>Version</dt><dd>{{ m.version_name }} (code {{ m.version_code }})</dd>
+          <dt>SDK</dt><dd>min {{ m.min_sdk }} · target {{ m.target_sdk }}</dd>
+          <dt>SHA-256</dt><dd><code>{{ m.sha256 }}</code></dd>
+          <dt>File</dt><dd><a href="/projects/{{ project.id }}/files/{{ a.file.id }}">{{ a.file.original_name }}</a></dd>
+        </dl>
+        {% else %}<p class="error">{{ icon('x-circle') }}<span>{{ a.file.original_name }}: {{ a.error }}</span></p>{% endif %}
+      {% else %}
+        {{ empty("No APK uploaded yet.", " ", "/projects/" ~ project.id, "Upload an APK") }}
+      {% endfor %}
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Dynamic analysis</h2>
+        <div class="actions"><a href="/projects/{{ project.id }}/evidence?view=dynamic">Open</a></div></div>
+      <p class="hint">Performed manually outside this platform; results are imported as JSON evidence. The platform does not control emulators, ADB, Frida or proxies.</p>
+      <form method="post" action="/projects/{{ project.id }}/workflow/dynamic" class="inline">
+        <span>Status: <strong>{{ "Complete" if wf.dynamic_status == 'complete' else "Pending" }}</strong></span>
+        {% if wf.dynamic_status == 'complete' %}<input type="hidden" name="status" value="pending"><button type="submit" class="secondary">Mark pending</button>
+        {% else %}<input type="hidden" name="status" value="complete"><button type="submit" class="secondary">Mark dynamic testing complete</button>{% endif %}
+      </form>
+      <form method="post" action="/projects/{{ project.id }}/rules/evaluate" class="inline" style="margin-top:8px">
+        <button type="submit" class="secondary" data-busy="Evaluating…">{{ icon('refresh') }}<span>Re-evaluate rules with imported evidence</span></button></form>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Reports</h2>
+        <div class="actions"><a href="/projects/{{ project.id }}/reports">Report Generator</a></div></div>
+      {% if reports %}
+      <ul class="list-plain">
+        {% for r in reports %}<li><a href="/projects/{{ project.id }}/reports/{{ r.id }}">{{ icon('download') }} {{ r.created_at | dt }}</a><span class="hint">{{ r.findings_included }} finding(s) · {{ r.size_bytes | filesize }}{% if loop.first %} · latest{% endif %}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="hint">No reports generated yet.</p>{% endif %}
+      <form method="post" action="/projects/{{ project.id }}/reports" class="inline">
+        {{ busy_button("Generate report", "Generating PDF…", "secondary", "file-text") }}</form>
+    </section>
+  </div>
+</div>
+{% endblock %}

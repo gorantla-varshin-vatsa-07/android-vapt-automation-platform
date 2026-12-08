@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% set nav = "dashboard" %}
+{% block title %}Dashboard · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="sub">Assessments and findings recorded on this platform. Every figure is computed from stored records.</p>
+  </div>
+  <div class="actions"><a class="button" href="/projects/new">{{ icon('plus') }}<span>New assessment</span></a></div>
+</div>
+
+{% set total_projects = counts.values() | sum %}
+<div class="metrics" aria-label="Finding metrics">
+  <a class="metric" href="/">
+    <span class="label">{{ icon('folder') }}Assessments</span>
+    <span class="value">{{ total_projects }}</span>
+    <span class="detail">{{ counts['in_progress'] }} in progress · {{ counts['completed'] }} completed</span></a>
+  <a class="metric{% if metrics.candidate %} is-medium{% endif %}" href="/findings?status=candidate">
+    <span class="label">{{ icon('search') }}Candidates to review</span>
+    <span class="value">{{ metrics.candidate }}</span>
+    <span class="detail">Rule output, not yet verified</span></a>
+  <a class="metric{% if metrics.verified.high %} is-high{% endif %}" href="/findings?status=verified&amp;severity=high">
+    <span class="label"><span class="dot high"></span>Verified High</span>
+    <span class="value">{{ metrics.verified.high }}</span>
+    <span class="detail">Confirmed, not yet remediated</span></a>
+  <a class="metric{% if metrics.verified.medium %} is-medium{% endif %}" href="/findings?status=verified&amp;severity=medium">
+    <span class="label"><span class="dot medium"></span>Verified Medium</span>
+    <span class="value">{{ metrics.verified.medium }}</span>
+    <span class="detail">Confirmed, not yet remediated</span></a>
+  <a class="metric" href="/findings?status=verified&amp;severity=low">
+    <span class="label"><span class="dot low"></span>Verified Low</span>
+    <span class="value">{{ metrics.verified.low }}</span>
+    <span class="detail">Confirmed, not yet remediated</span></a>
+  <a class="metric" href="/findings?status=remediated">
+    <span class="label">{{ icon('refresh') }}Awaiting re-test</span>
+    <span class="value">{{ metrics.awaiting_retest }}</span>
+    <span class="detail">{{ metrics.retest_failed }} re-test(s) not fixed · {{ metrics.fixed }} fixed</span></a>
+</div>
+
+<section>
+  <div class="section-head">
+    <div>
+      <h2>{% if active_status %}{{ statuses[active_status] }} assessments{% else %}Assessments{% endif %}</h2>
+      <p class="hint">Most recently updated first. "Next step" is the first incomplete stage of each assessment's workflow.</p>
+    </div>
+    <div class="actions"><span class="hint">Manual results export:</span>
+      <a href="/export?format=csv">CSV</a><a href="/export?format=json">JSON</a></div>
+  </div>
+  <nav class="chips" aria-label="Filter by status">
+    <a href="/" class="{{ 'active' if not active_status }}">All ({{ total_projects }})</a>
+    {% for key, label in statuses.items() %}
+    <a href="/?status={{ key }}" class="{{ 'active' if active_status == key }}">{{ label }} ({{ counts[key] }})</a>
+    {% endfor %}
+  </nav>
+  {% if projects %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Assessment</th><th>Application</th><th>Status</th><th class="num">Confirmed</th><th class="num">Candidates</th><th>Next step</th><th>Updated</th></tr></thead>
+    <tbody>
+    {% for p in projects %}
+      <tr>
+        <td><a href="/projects/{{ p.id }}/assessment"><strong>{{ p.name }}</strong></a>{% if p.client %}<div class="hint">{{ p.client }}</div>{% endif %}</td>
+        <td class="pkg">{% if p.ws.app %}<code>{{ p.ws.app.package }}</code><div class="hint">v{{ p.ws.app.version or "-" }}</div>{% elif p.ws.apks %}<span class="hint">APK uploaded; no valid metadata</span>{% else %}<span class="hint">No APK yet</span>{% endif %}</td>
+        <td><span class="badge status-{{ p.status }}">{{ statuses[p.status] }}</span></td>
+        <td class="num"><a href="/projects/{{ p.id }}/findings">{{ p.confirmed_count }}</a></td>
+        <td class="num"><a href="/projects/{{ p.id }}/findings?status=candidate">{{ p.candidate_count }}</a></td>
+        <td>{% if p.next_step %}<span class="tag">{{ p.next_step.name }}</span> <span class="hint">{{ p.next_step.detail }}</span>{% else %}<span class="hint">{{ icon('check') }} Workflow complete</span>{% endif %}</td>
+        <td class="nowrap">{{ p.updated_at | dt }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% elif active_status %}
+  {{ empty("No " ~ statuses[active_status]|lower ~ " assessments.", " ", "/", "Show all assessments") }}
+  {% else %}
+  <div class="empty"><strong>No projects yet.</strong>Create an assessment, upload the APK you are authorised to test, then run static analysis.
+    <a href="/projects/new">Create one</a>.</div>
+  {% endif %}
+</section>
+{% endblock %}

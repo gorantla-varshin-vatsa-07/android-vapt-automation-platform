@@ -1,0 +1,44 @@
+{% from "_macros.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if request.state.csrf_token %}<meta name="csrf-token" content="{{ request.state.csrf_token }}">{% endif %}
+  <title>{% block title %}Assessment Manager{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="/"><span class="brand-mark">{{ icon('shield') }}</span>
+      <span>Assessment Manager<small>Android application security</small></span></a>
+    <a class="button new-btn" href="/projects/new">{{ icon('plus') }}<span>New assessment</span></a>
+    <nav class="side-nav">
+      <span class="side-label">Workspace</span>
+      <a href="/" class="{{ 'active' if nav == 'dashboard' }}">{{ icon('grid') }}Dashboard</a>
+      <a href="/findings" class="{{ 'active' if nav == 'explorer' }}">{{ icon('bug') }}Vulnerability Explorer</a>
+      <a href="/reports" class="{{ 'active' if nav == 'reports' }}">{{ icon('file-text') }}Report Generator</a>
+      <a href="/rules" class="{{ 'active' if nav == 'rules' }}">{{ icon('list-check') }}Rules &amp; Checks</a>
+      {% if project is defined and project and project.id %}
+      <span class="side-label">Current assessment</span>
+      <a href="/projects/{{ project.id }}/assessment" class="active" title="{{ project.name }}">{{ icon('folder') }}<span class="truncate" style="max-width:150px">{{ project.name }}</span></a>
+      {% endif %}
+    </nav>
+    <div class="side-foot">
+      {% if request.state.user %}
+      <span class="user-email" title="{{ request.state.user.email }}">{{ request.state.user.email }}</span>
+      <form method="post" action="/auth/logout"><button type="submit" class="secondary">{{ icon('logout') }}<span>Sign out</span></button></form>
+      {% else %}
+      <span class="user-email">Local mode</span>
+      {% endif %}
+      <p class="side-note">APKs are inspected read-only. Nothing is executed or installed.</p>
+    </div>
+  </aside>
+  <div class="main">
+    <main class="page">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+</body>
+</html>

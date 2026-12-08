@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty, busy_button %}
+{% block title %}{{ "Dynamic Analysis" if view == "dynamic" else "Evidence" }} · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+{% if msg %}<p class="notice">{{ icon('check') }}<span>{{ msg }}</span></p>{% endif %}
+
+{% if view != "dynamic" %}
+<section>
+  <div class="section-head"><div><h2>Manifest security evidence</h2>
+    <p class="hint">Recorded from the APK manifest at upload. Evidence only; findings are created by the rules.</p></div></div>
+  {% for a in apks if a.manifest %}{% set e = a.manifest %}
+  <h3>{{ a.file.original_name }}</h3>
+  <div class="table-wrap">
+  <table><thead><tr><th>Evidence</th><th>Declared</th><th>Effective</th><th>Basis</th></tr></thead><tbody>
+  {% for key, item in e.application.items() %}
+    <tr><td><code>{{ item.evidence_id }}</code></td><td>{{ item.declared_value if item.declared else "not declared" }}</td>
+      <td>{{ "unknown" if item.effective is none else item.effective }}</td><td>{{ item.basis }}</td></tr>
+  {% endfor %}</tbody></table>
+  </div>
+  <div class="table-wrap">
+  <table style="margin-top:12px"><thead><tr><th>Type</th><th>Exported components</th></tr></thead><tbody>
+  {% for kind, names in e.exported_components.items() %}<tr><td>{{ kind }}</td><td>{% for n in names %}<code>{{ n }}</code>{% if not loop.last %}<br>{% endif %}{% else %}-{% endfor %}</td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+  <p class="hint" style="margin-top:8px">{{ e.permissions.requested|length }} requested permission(s), {{ e.permissions.declared|length }} declared custom permission(s).</p>
+  {% else %}{{ empty("No manifest evidence yet.", " Upload an APK.", "/projects/" ~ project.id, "Go to APK Analysis") }}{% endfor %}
+</section>
+
+<section>
+  <div class="section-head"><div><h2>Static code evidence</h2>
+    <p class="hint">Extracted read-only from DEX, resources and assets when static analysis runs.</p></div></div>
+  {% for v in code_views %}
+  <h3>{{ v.row.original_name }} <span class="badge insp-{{ v.row.status }}">{{ v.row.status }}</span></h3>
+  {% if v.row.status == 'ok' %}
+    <p class="hint">{{ v.stats.strings }} string constants, {{ v.stats.calls }} security-relevant API call sites, {{ v.stats.key_values }} resource/asset key-values{% if v.stats.dex_files %} from {{ v.stats.dex_files }} DEX file(s){% endif %}.</p>
+    {% for w in v.warnings %}<p class="callout warn">{{ icon('alert') }}<span>{{ w }}</span></p>{% endfor %}
+    <h4>WebView evidence</h4>
+    {% if v.webview.calls %}
+    <div class="table-wrap">
+    <table><thead><tr><th>Class</th><th>Method</th><th>Component</th><th>API / setting</th><th>Value</th><th>Location</th></tr></thead><tbody>
+    {% for c in v.webview.calls[:50] %}<tr><td><code>{{ c.class }}</code></td><td>{{ c.method }}</td><td>{{ c.component or "-" }}</td><td>{{ c.setting }}</td><td>{{ c.value if c.value_resolved else "unresolved" }}</td><td><code>{{ c.location }}</code></td></tr>{% endfor %}
+    </tbody></table>
+    </div>
+    {% else %}<p class="hint">No WebView configuration calls in app code.</p>{% endif %}
+    <p class="hint">{{ v.webview.urls|length }} URL(s) referenced in app code. <a href="/projects/{{ project.id }}/files/{{ v.row.file_id }}/webview-evidence">WebView evidence JSON</a></p>
+    <h4>Cryptographic API call sites</h4>
+    {% if v.crypto %}
+    <div class="table-wrap">
+    <table><thead><tr><th>API</th><th>Caller</th><th>Resolved arguments</th><th>Location</th></tr></thead><tbody>
+    {% for c in v.crypto %}<tr><td><code>{{ c.name }}</code></td><td><code>{{ c.class_name }}.{{ c.method }}</code></td>
+      <td>{% for a in c.args %}{% if a.kind == 'string' %}"{{ a.value[:40] }}"{% elif a.kind == 'int' %}{{ a.value }}{% elif a.kind == 'bytes_literal' %}&lt;constant bytes: {{ a.source }}&gt;{% else %}?{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td><code>{{ c.location }}</code></td></tr>{% endfor %}
+    </tbody></table>
+    </div>
+    {% else %}<p class="hint">No cryptographic API calls observed.</p>{% endif %}
+  {% else %}<p class="error">{{ icon('x-circle') }}<span>{{ v.row.error }}</span></p>{% endif %}
+  {% else %}{{ empty("No static code evidence yet.", " Run static analysis to extract code evidence.", "/projects/" ~ project.id ~ "#static", "Go to APK Analysis") }}{% endfor %}
+</section>
+{% endif %}
+
+{% if view != "static" %}
+<p class="callout">{{ icon('info') }}<span><b>Manual workflow.</b> Dynamic testing is performed by the assessor outside this platform (emulator, device, proxy, instrumentation). Export your observations as JSON and import them here. The platform never runs the APK, controls a device or executes anything in the file. <b>Imported observations are evidence, not findings:</b> they support a finding only when linked to it or when a rule re-evaluation uses them, and a finding is confirmed only by manual verification.</span></p>
+
+<div class="cols">
+<section id="import">
+  <div class="section-head"><h2>Import dynamic evidence</h2></div>
+  <p class="hint">Upload JSON exported from your manual testing. Sensitive values are masked on import. Categories: {% for k, v in categories.items() %}<code>{{ k }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Nothing in the file is executed.</p>
+  {% if import_error %}<p class="error">{{ icon('alert') }}<span>{{ import_error }}</span></p>{% endif %}
+  {% if import_result %}<p class="notice">{{ icon('check') }}<span>Imported {{ import_result.imported }} observation(s); {{ import_result.redacted_values }} sensitive value(s) masked.</span></p>{% endif %}
+  <form method="post" action="/projects/{{ project.id }}/dynamic-evidence" enctype="multipart/form-data" class="stack" style="max-width:none">
+    <label>JSON file <input type="file" name="file" accept=".json,application/json"></label>
+    <label>or paste JSON
+    <textarea name="json_text" rows="6" class="mono" placeholder='{"schema_version": "1.0", "evidence": [{"timestamp": "Thu 2026-10-08 3:30 PM IST (UTC+05:30)", "source_tool": "logcat", "category": "logcat", "event_type": "log_line", "class": "com.example.LoginActivity", "data": "D/Login: password=..."}]}'></textarea></label>
+    <div>{{ busy_button("Import evidence", "Validating and importing…", icon_name="upload") }}</div>
+  </form>
+</section>
+
+<section>
+  <div class="section-head"><h2>Dynamic testing status</h2></div>
+  <p><strong>{{ "Complete" if wf.dynamic_status == 'complete' else "Pending" }}</strong>{% if wf.dynamic_completed_at %} <span class="hint">since {{ wf.dynamic_completed_at | dt }}</span>{% endif %}</p>
+  <form method="post" action="/projects/{{ project.id }}/workflow/dynamic" class="inline">
+    <input type="hidden" name="return_to" value="evidence">
+    {% if wf.dynamic_status == 'complete' %}<input type="hidden" name="status" value="pending"><button type="submit" class="secondary">Mark pending</button>
+    {% else %}<input type="hidden" name="status" value="complete"><button type="submit" class="secondary">Mark dynamic testing complete</button>{% endif %}
+  </form>
+  <p class="hint" style="margin-top:12px">After importing, re-evaluate the rules so evidence-based rules can create new <strong>Candidate</strong> findings.</p>
+  <form method="post" action="/projects/{{ project.id }}/rules/evaluate" class="inline">
+    <input type="hidden" name="return_to" value="evidence">
+    <button type="submit" class="secondary" data-busy="Evaluating…">{{ icon('refresh') }}<span>Re-evaluate rules</span></button></form>
+  <p class="unavailable" style="margin-top:12px"><b>Not provided by design:</b> automated dynamic testing, device or emulator control, traffic interception.</p>
+</section>
+</div>
+
+<section>
+  <div class="section-head"><h2>Dynamic evidence ({{ dynamic|length }})</h2>
+    {% if dynamic %}<span class="hint">{{ dynamic|selectattr('finding_id')|list|length }} linked to a finding · {{ dynamic|rejectattr('finding_id')|list|length }} unlinked</span>{% endif %}</div>
+  {% if dynamic %}
+  <div class="table-wrap">
+  <table><thead><tr><th>#</th><th>Observed</th><th>Category</th><th>Tool / event</th><th>Class / method</th><th>Data (sanitised)</th><th>Finding</th></tr></thead><tbody>
+  {% for d in dynamic %}<tr><td>{{ d.id }}</td><td class="nowrap">{{ d.observed_at | dt }}</td><td>{{ categories[d.category] }}</td><td>{{ d.source_tool }} / {{ d.event_type }}</td>
+    <td><code>{{ d.class_name or "-" }}</code>{% if d.method_name %}.{{ d.method_name }}{% endif %}</td><td class="mono">{{ d.data[:300] }}</td>
+    <td class="nowrap">{% if d.finding_id %}{% set lf = finding_map.get(d.finding_id) %}<a href="/projects/{{ project.id }}/findings/{{ d.finding_id }}">F-{{ d.finding_id }}</a>{% if lf %} <span class="badge fstatus-{{ lf.status }}">{{ lf.status.replace('_', ' ')|title }}</span>{% endif %}{% else %}<span class="tag">Evidence only</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  </div>
+  {% else %}{{ empty("No dynamic evidence imported.", " Import the JSON observations from your manual testing.") }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

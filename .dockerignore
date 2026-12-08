@@ -1,0 +1,6 @@
+# Allow-list: the image needs only the application package and runtime requirements.
+*
+!app/
+!requirements-cloud.txt
+app/**/__pycache__/
+app/**/*.pyc

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, sev %}
+{% set nav = "rules" %}
+{% block title %}Rules &amp; Checks · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Rules &amp; Checks</h1>
+    <p class="sub">{{ total }} versioned detection rules · catalog {{ catalog_version }} · OWASP references retrieved {{ owasp_source.retrieved }}. Rules create <strong>Candidate</strong> findings only and run from an assessment (static analysis or re-evaluation).</p></div>
+</div>
+<nav class="chips" aria-label="Filter by category">
+  <a href="/rules" class="{{ 'active' if not active_category }}">All ({{ total }})</a>
+  {% for c in categories %}<a href="/rules?category={{ c }}" class="{{ 'active' if active_category == c }}">{{ category_labels.get(c, c|title) }}</a>{% endfor %}
+</nav>
+<section>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Rule</th><th>Check</th><th>Category</th><th>Default severity</th><th>Evidence required</th><th>OWASP MASVS / MASTG</th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+    <tr id="{{ r.id }}">
+      <td class="nowrap"><code>{{ r.id }}</code><div class="hint">v{{ r.version }}</div></td>
+      <td><strong>{{ r.title }}</strong>
+        <details><summary class="hint">Description, impact, confidence and remediation</summary>
+          <p>{{ r.description }}</p>
+          <p><b>Impact.</b> {{ r.impact }}</p>
+          <p><b>Confidence.</b> {{ r.confidence_logic }}</p>
+          <p><b>Remediation.</b> {{ r.remediation }}</p>
+        </details></td>
+      <td>{{ category_labels.get(r.category, r.category|title) }}</td>
+      <td>{{ sev(r.default_severity) }}</td>
+      <td>{% for e in r.evidence_requirements %}<code>{{ e }}</code>{% if not loop.last %}<br>{% endif %}{% else %}-{% endfor %}</td>
+      <td class="ids">{% for key, maps in r.owasp.items() %}{% for m in maps %}<div><code>{{ m.masvs_id }}</code>{% if m.mastg_id %} · <code>{{ m.mastg_id }}</code>{% else %} <span class="hint">no reliable MASTG test</span>{% endif %}{% if key != 'default' %} <span class="tag">{{ key }}</span>{% endif %}</div>{% endfor %}{% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<p class="hint">Severity is qualitative (High / Medium / Low) and is the rule's default; assessors review it per finding. Where no reliable MASTG test exists, the mapping is left empty rather than invented.</p>
+{% endblock %}

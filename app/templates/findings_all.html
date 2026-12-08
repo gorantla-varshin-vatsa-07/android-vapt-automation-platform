@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% set nav = "explorer" %}
+{% block title %}Vulnerability Explorer · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Vulnerability Explorer</h1>
+    <p class="sub">Every finding across your assessments. Candidates are unverified rule output; confirmed findings are Verified, Remediated or Re-tested.</p></div>
+</div>
+<nav class="chips" aria-label="Filter by status">
+  <a href="/findings" class="{{ 'active' if not active_status }}">All ({{ counts.values()|sum }})</a>
+  {% for key, label in status_labels.items() %}
+  <a href="/findings?status={{ key }}{% if active_project %}&amp;project={{ active_project }}{% endif %}" class="{{ 'active' if active_status == key }}">{{ label }} ({{ counts[key] }})</a>
+  {% endfor %}
+</nav>
+<section>
+  {% include "_findings_filters.html" %}
+  {% if findings %}
+  <p class="hint">{{ findings|length }} finding(s), highest severity first.</p>
+  {% set show_project = true %}{% include "_findings_table.html" %}
+  {% elif not projects %}
+  {{ empty("No assessments yet.", " Findings appear here after you create an assessment and run static analysis.", "/projects/new", "New assessment") }}
+  {% elif filtered or active_status or active_project %}
+  {{ empty("No findings match these filters.", " ", "/findings", "Clear filters") }}
+  {% else %}
+  {{ empty("No findings recorded yet.", " Run static analysis on an assessment to create candidate findings.") }}
+  {% endif %}
+</section>
+{% endblock %}

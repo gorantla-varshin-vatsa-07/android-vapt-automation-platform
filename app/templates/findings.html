@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% block title %}Findings · {{ project.name }}{% endblock %}
+{% block content %}
+{% include "_assessment_nav.html" %}
+<nav class="chips" aria-label="Filter by status">
+  <a href="/projects/{{ project.id }}/findings" class="{{ 'active' if not active_status }}">All ({{ counts.values()|sum }})</a>
+  {% for key, label in status_labels.items() %}
+  <a href="/projects/{{ project.id }}/findings?status={{ key }}" class="{{ 'active' if active_status == key }}">{{ label }} ({{ counts[key] }})</a>
+  {% endfor %}
+</nav>
+<section>
+  {% include "_findings_filters.html" %}
+  {% if findings %}
+  <p class="hint">{{ findings|length }} finding(s). Severity marked <span class="tag">suggested</span> is the rule default and has not been reviewed.</p>
+  {% set show_project = false %}{% include "_findings_table.html" %}
+  {% elif filtered %}
+  {{ empty("No findings match these filters.", " ", "/projects/" ~ project.id ~ "/findings", "Clear filters") }}
+  {% else %}
+  <div class="empty"><strong>No findings{% if active_status %} with status {{ status_labels[active_status] }}{% endif %}.</strong>Findings are created only from stored evidence by running static analysis.
+    <a href="/projects/{{ project.id }}#static">Go to APK Analysis</a></div>
+  {% endif %}
+</section>
+{% endblock %}

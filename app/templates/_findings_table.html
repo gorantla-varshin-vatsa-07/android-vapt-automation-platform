@@ -1,0 +1,27 @@
+{# Findings table shared by the per-assessment list and the Vulnerability Explorer.
+   Expects: findings, status_labels; show_project (bool). #}
+{% from "_macros.html" import sev, fstatus %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>ID</th>{% if show_project %}<th>Assessment</th>{% endif %}<th>Finding</th><th>Severity</th><th>Confidence</th><th>Affected component</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for f in findings %}{% set url = "/projects/" ~ f.project_id ~ "/findings/" ~ f.id %}
+  <tr>
+    <td class="nowrap"><a href="{{ url }}">F-{{ f.id }}</a></td>
+    {% if show_project %}<td><a href="/projects/{{ f.project_id }}/assessment">{{ f.project_name }}</a></td>{% endif %}
+    <td><a href="{{ url }}">{{ f.title }}</a>
+      <div class="hint"><code>{{ f.rule_id }}</code> v{{ f.rule_version }}{% if f.masvs_ids %} · {{ f.masvs_ids }}{% endif %}</div>
+      <details><summary class="hint">Impact, remediation, evidence</summary>
+        <p><b>Impact.</b> {{ f.impact }}</p>
+        <p><b>Remediation.</b> {{ f.remediation }}</p>
+        <p class="hint">Evidence and history: <a href="{{ url }}">open F-{{ f.id }}</a>{% if f.retest_result %} · Re-test: {{ "Fixed" if f.retest_result == 'fixed' else "Not Fixed" }}{% endif %}</p>
+      </details></td>
+    <td class="nowrap">{{ sev(f.severity, f.severity_reviewed) }}</td>
+    <td>{{ f.confidence|title }}</td>
+    <td><code>{{ f.affected_component }}</code></td>
+    <td class="nowrap">{{ fstatus(f.status, status_labels) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

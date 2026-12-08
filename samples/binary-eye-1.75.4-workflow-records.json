@@ -1,0 +1,458 @@
+{
+ "application_evidence": {
+  "allow_backup": {
+   "basis": "declared in manifest",
+   "data_extraction_rules": "@0x7f140001",
+   "declared": true,
+   "declared_value": true,
+   "effective": true,
+   "evidence_id": "app.allow_backup",
+   "full_backup_content": "@0x7f140000",
+   "source": "AndroidManifest.xml:/manifest/application/@android:allowBackup"
+  },
+  "debuggable": {
+   "basis": "not declared; defaults to false",
+   "declared": false,
+   "declared_value": null,
+   "effective": false,
+   "evidence_id": "app.debuggable",
+   "source": "AndroidManifest.xml:/manifest/application/@android:debuggable"
+  },
+  "uses_cleartext_traffic": {
+   "basis": "declared in manifest",
+   "declared": true,
+   "declared_value": true,
+   "effective": true,
+   "evidence_id": "app.uses_cleartext_traffic",
+   "network_security_config": null,
+   "source": "AndroidManifest.xml:/manifest/application/@android:usesCleartextTraffic"
+  }
+ },
+ "examples": {
+  "verified_retested_fixed": {
+   "id": 2,
+   "project_id": 1,
+   "file_id": 1,
+   "rule_id": "CLEARTEXT_TRAFFIC",
+   "rule_version": "1.0.0",
+   "fingerprint": "b392a05316f9c86af590f7136af309d0254c08a66754a02fa6b656814097fe0a",
+   "title": "Cleartext network traffic is permitted",
+   "description": "The application configuration permits unencrypted HTTP traffic, either through android:usesCleartextTraffic, the platform default for its target SDK, or its network security configuration.",
+   "impact": "Content fetched over HTTP after a scan can be read or modified by a network attacker.",
+   "affected_component": "de.markusfisch.android.binaryeye",
+   "severity": "medium",
+   "suggested_severity": "medium",
+   "severity_rationale": "Cleartext is permitted app-wide, but the app itself sends no credentials; exposure is limited to URLs the user chooses to open.",
+   "severity_reviewed": 1,
+   "confidence": "high",
+   "confidence_rationale": "Explicitly declared in the manifest. http:// endpoints are referenced in app code.",
+   "remediation": "Set android:usesCleartextTraffic=\"false\" and use a network security configuration with cleartextTrafficPermitted=\"false\". If specific legacy hosts need HTTP, allow cleartext only for those domains and migrate them to HTTPS.",
+   "status": "retested",
+   "retest_result": "fixed",
+   "created_at": "2026-10-08T06:02:29+00:00",
+   "updated_at": "2026-10-08T06:02:29+00:00",
+   "evidence": [
+    {
+     "id": 2,
+     "finding_id": 2,
+     "kind": "manifest",
+     "source_ref": "app.uses_cleartext_traffic",
+     "summary": "usesCleartextTraffic effective=True (declared in manifest)",
+     "dynamic_evidence_id": null,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "basis": "declared in manifest",
+      "declared": true,
+      "declared_value": true,
+      "effective": true,
+      "evidence_id": "app.uses_cleartext_traffic",
+      "network_security_config": null,
+      "source": "AndroidManifest.xml:/manifest/application/@android:usesCleartextTraffic"
+     }
+    },
+    {
+     "id": 3,
+     "finding_id": 2,
+     "kind": "code",
+     "source_ref": "code.http_urls",
+     "summary": "2 http:// URL(s) referenced in app code",
+     "dynamic_evidence_id": null,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "urls": [
+       {
+        "url": "http://markusfisch.de/BinaryEye",
+        "location": "classes.dex:de.markusfisch.android.binaryeye.activity.CameraActivity.onResume@0x74"
+       },
+       {
+        "url": "http://markusfisch.de/encode",
+        "location": "classes.dex:de.markusfisch.android.binaryeye.activity.EncodeActivity.v@0x2a"
+       }
+      ]
+     }
+    },
+    {
+     "id": 15,
+     "finding_id": 2,
+     "kind": "dynamic",
+     "source_ref": "dynamic#3",
+     "summary": "mitmproxy (manual) http_request at 2026-10-08T11:10:00+05:30",
+     "dynamic_evidence_id": 3,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "data": "GET http://example.org/ opened after scanning a QR code containing an http:// URL (browser intent)",
+      "redactions": [],
+      "role": "verification"
+     }
+    },
+    {
+     "id": 16,
+     "finding_id": 2,
+     "kind": "retest",
+     "source_ref": "retest:tester",
+     "summary": "Tester-supplied evidence",
+     "dynamic_evidence_id": null,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "text": "Logcat: java.net.UnknownServiceException: CLEARTEXT communication not permitted",
+      "redactions": []
+     }
+    }
+   ],
+   "mappings": [
+    {
+     "id": 2,
+     "finding_id": 2,
+     "masvs_id": "MASVS-NETWORK-1",
+     "masvs_name": "The app secures all network traffic according to the current best practices.",
+     "mastg_id": "MASTG-TEST-0235",
+     "mastg_name": "Android App Configurations Allowing Cleartext Traffic"
+    }
+   ],
+   "history": [
+    {
+     "id": 2,
+     "finding_id": 2,
+     "action": "created",
+     "from_status": null,
+     "to_status": "candidate",
+     "notes": "Created by rule CLEARTEXT_TRAFFIC v1.0.0.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "rule_version": "1.0.0",
+      "confidence": "high"
+     }
+    },
+    {
+     "id": 14,
+     "finding_id": 2,
+     "action": "verified",
+     "from_status": "candidate",
+     "to_status": "verified",
+     "notes": "android:usesCleartextTraffic=true confirmed; scanned http:// URLs are opened without HTTPS upgrade (network capture #3).",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {}
+    },
+    {
+     "id": 15,
+     "finding_id": 2,
+     "action": "severity_assessed",
+     "from_status": "verified",
+     "to_status": "verified",
+     "notes": "Cleartext is permitted app-wide, but the app itself sends no credentials; exposure is limited to URLs the user chooses to open.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "from_severity": "medium",
+      "to_severity": "medium",
+      "suggested_severity": "medium"
+     }
+    },
+    {
+     "id": 16,
+     "finding_id": 2,
+     "action": "remediation_note",
+     "from_status": "verified",
+     "to_status": "verified",
+     "notes": "Lab change: set usesCleartextTraffic=false and add a network security config; rebuild.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {}
+    },
+    {
+     "id": 17,
+     "finding_id": 2,
+     "action": "marked_remediated",
+     "from_status": "verified",
+     "to_status": "remediated",
+     "notes": "Rebuilt lab APK with cleartextTrafficPermitted=false.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {}
+    },
+    {
+     "id": 18,
+     "finding_id": 2,
+     "action": "retested",
+     "from_status": "remediated",
+     "to_status": "retested",
+     "notes": "Re-test of rebuilt lab APK: http:// requests are blocked with CLEARTEXT_NOT_PERMITTED.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "retest_result": "fixed"
+     }
+    }
+   ],
+   "retests": [
+    {
+     "id": 1,
+     "finding_id": 2,
+     "retested_at": "2026-10-08T06:02:29+00:00",
+     "result": "fixed",
+     "notes": "Re-test of rebuilt lab APK: http:// requests are blocked with CLEARTEXT_NOT_PERMITTED.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "evidence": [
+      {
+       "source_ref": "retest:tester",
+       "summary": "Tester-supplied evidence",
+       "data": {
+        "text": "Logcat: java.net.UnknownServiceException: CLEARTEXT communication not permitted",
+        "redactions": []
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "false_positive": {
+   "id": 13,
+   "project_id": 1,
+   "file_id": 1,
+   "rule_id": "WEAK_HASH",
+   "rule_version": "1.0.0",
+   "fingerprint": "83977f178db7b36912a8f2ff49566c8b14cefd6111a8e38a7d0c2ccf4339e17e",
+   "title": "Weak hash algorithm: MD5",
+   "description": "MD5 or SHA-1 is used through MessageDigest or a signature algorithm in code whose context suggests a security purpose.",
+   "impact": "MD5 and SHA-1 are vulnerable to collision attacks; using them for integrity, signatures or password storage weakens those protections.",
+   "affected_component": "de.markusfisch.android.binaryeye.activity.DecodeActivity.C",
+   "severity": "low",
+   "suggested_severity": "low",
+   "severity_rationale": "MD5 is collision-prone; only a problem if used for security.",
+   "severity_reviewed": 0,
+   "confidence": "low",
+   "confidence_rationale": "The purpose of the hash could not be determined from context (possibly obfuscated); verify how the digest is used.",
+   "remediation": "Use SHA-256 or stronger for integrity and signatures, and a dedicated password hashing function (PBKDF2, scrypt, Argon2) for passwords.",
+   "status": "false_positive",
+   "retest_result": null,
+   "created_at": "2026-10-08T06:02:29+00:00",
+   "updated_at": "2026-10-08T06:02:29+00:00",
+   "evidence": [
+    {
+     "id": 14,
+     "finding_id": 13,
+     "kind": "code",
+     "source_ref": "classes.dex:de.markusfisch.android.binaryeye.activity.DecodeActivity.C@0x12d",
+     "summary": "MessageDigest.getInstance(\"MD5\")",
+     "dynamic_evidence_id": null,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "api": "java.security.MessageDigest.getInstance",
+      "class": "de.markusfisch.android.binaryeye.activity.DecodeActivity",
+      "method": "C",
+      "args": [
+       {
+        "kind": "string",
+        "value": "MD5"
+       }
+      ],
+      "location": "classes.dex:de.markusfisch.android.binaryeye.activity.DecodeActivity.C@0x12d",
+      "purpose_assessment": "unknown"
+     }
+    }
+   ],
+   "mappings": [
+    {
+     "id": 13,
+     "finding_id": 13,
+     "masvs_id": "MASVS-CRYPTO-1",
+     "masvs_name": "The app employs current strong cryptography and uses it according to industry best practices.",
+     "mastg_id": "MASTG-TEST-0014",
+     "mastg_name": "Testing the Configuration of Cryptographic Standard Algorithms"
+    }
+   ],
+   "history": [
+    {
+     "id": 13,
+     "finding_id": 13,
+     "action": "created",
+     "from_status": null,
+     "to_status": "candidate",
+     "notes": "Created by rule WEAK_HASH v1.0.0.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "rule_version": "1.0.0",
+      "confidence": "low"
+     }
+    },
+    {
+     "id": 19,
+     "finding_id": 13,
+     "action": "marked_false_positive",
+     "from_status": "candidate",
+     "to_status": "false_positive",
+     "notes": "MD5 is computed only to display a checksum of the scanned content to the user; not used for authentication or integrity protection.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {}
+    }
+   ],
+   "retests": []
+  },
+  "verified_low": {
+   "id": 8,
+   "project_id": 1,
+   "file_id": 1,
+   "rule_id": "EXPORTED_COMPONENT",
+   "rule_version": "1.0.0",
+   "fingerprint": "9bf9e4a6f9f9a11114bd8b5df93f7ee9c98bd07788373f53f9c8ecc99df67365",
+   "title": "Exported activity requires access-control review: EncodeActivity",
+   "description": "The component is exported and not protected by a signature-level or system permission, so other apps on the device can start or bind to it. Being exported is not a vulnerability by itself; the tester must check whether it exposes sensitive functionality or data.",
+   "impact": "If the component performs sensitive actions or returns data without validating the caller, other apps can invoke it (intent spoofing, data leakage, unauthorized actions).",
+   "affected_component": "de.markusfisch.android.binaryeye.activity.EncodeActivity",
+   "severity": "low",
+   "suggested_severity": "medium",
+   "severity_rationale": "Intended share target; no sensitive data or privileged action exposed.",
+   "severity_reviewed": 1,
+   "confidence": "medium",
+   "confidence_rationale": "Activity handles deep links/URIs (schemes: binaryeye, http, https) from other apps. Reachability only; verify what it exposes.",
+   "remediation": "Set android:exported=\"false\" unless other apps must use the component. Otherwise protect it with a custom permission using protectionLevel=\"signature\", validate all incoming intent data, and avoid returning sensitive data to untrusted callers.",
+   "status": "verified",
+   "retest_result": null,
+   "created_at": "2026-10-08T06:02:29+00:00",
+   "updated_at": "2026-10-08T06:02:29+00:00",
+   "evidence": [
+    {
+     "id": 9,
+     "finding_id": 8,
+     "kind": "manifest",
+     "source_ref": "component.activities.de.markusfisch.android.binaryeye.activity.EncodeActivity",
+     "summary": "activity exported=True (declared in manifest); permission=none",
+     "dynamic_evidence_id": null,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "enabled": true,
+      "evidence_id": "component.activities.de.markusfisch.android.binaryeye.activity.EncodeActivity",
+      "exported": true,
+      "exported_basis": "declared in manifest",
+      "exported_declared": true,
+      "exported_declared_value": true,
+      "name": "de.markusfisch.android.binaryeye.activity.EncodeActivity",
+      "permission": null,
+      "source": "AndroidManifest.xml:/manifest/application/activity[@android:name='de.markusfisch.android.binaryeye.activity.EncodeActivity']",
+      "tag": "activity",
+      "intent_filters": [
+       {
+        "actions": [
+         "android.intent.action.VIEW"
+        ],
+        "categories": [
+         "android.intent.category.DEFAULT",
+         "android.intent.category.BROWSABLE"
+        ],
+        "data": [
+         {
+          "host": "markusfisch.de"
+         },
+         {
+          "pathPrefix": "/encode"
+         },
+         {
+          "scheme": "http"
+         },
+         {
+          "scheme": "https"
+         }
+        ]
+       },
+       {
+        "actions": [
+         "android.intent.action.VIEW"
+        ],
+        "categories": [
+         "android.intent.category.DEFAULT",
+         "android.intent.category.BROWSABLE"
+        ],
+        "data": [
+         {
+          "host": "encode",
+          "scheme": "binaryeye"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": 17,
+     "finding_id": 8,
+     "kind": "dynamic",
+     "source_ref": "dynamic#2",
+     "summary": "adb shell am start (manual) intent_result at 2026-10-08T11:07:00+05:30",
+     "dynamic_evidence_id": 2,
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "data": {
+      "data": "Started EncodeActivity from a third-party test app with ACTION_SEND text; activity rendered a barcode of the supplied text, no data returned to caller",
+      "redactions": [],
+      "role": "verification"
+     }
+    }
+   ],
+   "mappings": [
+    {
+     "id": 8,
+     "finding_id": 8,
+     "masvs_id": "MASVS-PLATFORM-1",
+     "masvs_name": "The app uses IPC mechanisms securely.",
+     "mastg_id": "MASTG-TEST-0364",
+     "mastg_name": "Exported And Unprotected Activities That Expose Sensitive Functionality"
+    }
+   ],
+   "history": [
+    {
+     "id": 8,
+     "finding_id": 8,
+     "action": "created",
+     "from_status": null,
+     "to_status": "candidate",
+     "notes": "Created by rule EXPORTED_COMPONENT v1.0.0.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "rule_version": "1.0.0",
+      "confidence": "medium"
+     }
+    },
+    {
+     "id": 20,
+     "finding_id": 8,
+     "action": "verified",
+     "from_status": "candidate",
+     "to_status": "verified",
+     "notes": "EncodeActivity accepts ACTION_SEND text from any app and renders it as a barcode (dynamic evidence #2). Reachable, but only displays caller-supplied data.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {}
+    },
+    {
+     "id": 21,
+     "finding_id": 8,
+     "action": "severity_assessed",
+     "from_status": "verified",
+     "to_status": "verified",
+     "notes": "Intended share target; no sensitive data or privileged action exposed.",
+     "created_at": "2026-10-08T06:02:29+00:00",
+     "details": {
+      "from_severity": "medium",
+      "to_severity": "low",
+      "suggested_severity": "medium"
+     }
+    }
+   ],
+   "retests": []
+  }
+ }
+}

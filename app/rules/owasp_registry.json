@@ -1,0 +1,42 @@
+{
+  "source": "OWASP Mobile Application Security (mas.owasp.org): MASVS v2 controls, MASTG tests and MASWE weaknesses",
+  "retrieved": "2026-10-08",
+  "masvs": {
+    "MASVS-STORAGE-1": "The app securely stores sensitive data.",
+    "MASVS-STORAGE-2": "The app prevents leakage of sensitive data.",
+    "MASVS-CRYPTO-1": "The app employs current strong cryptography and uses it according to industry best practices.",
+    "MASVS-CRYPTO-2": "The app performs key management according to industry best practices.",
+    "MASVS-AUTH-1": "The app uses secure authentication and authorization protocols and follows the relevant best practices.",
+    "MASVS-NETWORK-1": "The app secures all network traffic according to the current best practices.",
+    "MASVS-PLATFORM-1": "The app uses IPC mechanisms securely.",
+    "MASVS-PLATFORM-2": "The app uses WebViews securely.",
+    "MASVS-CODE-4": "The app validates and sanitizes all untrusted inputs.",
+    "MASVS-RESILIENCE-4": "The app implements anti-dynamic analysis techniques.",
+    "MASVS-PRIVACY-1": "The app minimizes access to sensitive data and resources."
+  },
+  "mastg": {
+    "MASTG-TEST-0014": {"name": "Testing the Configuration of Cryptographic Standard Algorithms", "masvs": "MASVS-CRYPTO-1", "deprecated": true},
+    "MASTG-TEST-0024": {"name": "Testing for App Permissions", "masvs": "MASVS-PLATFORM-1", "deprecated": true},
+    "MASTG-TEST-0031": {"name": "Testing JavaScript Execution in WebViews", "masvs": "MASVS-PLATFORM-2", "deprecated": true},
+    "MASTG-TEST-0033": {"name": "Testing for Java Objects Exposed Through WebViews", "masvs": "MASVS-PLATFORM-2", "deprecated": true},
+    "MASTG-TEST-0203": {"name": "Runtime Use of Logging APIs", "weakness": "MASWE-0005", "masvs": "MASVS-STORAGE-2"},
+    "MASTG-TEST-0207": {"name": "Runtime Storage of Unencrypted Data in the App Sandbox", "weakness": "MASWE-0001", "masvs": "MASVS-STORAGE-1"},
+    "MASTG-TEST-0208": {"name": "Insufficient Key Sizes", "weakness": "MASWE-0013", "masvs": "MASVS-CRYPTO-2"},
+    "MASTG-TEST-0212": {"name": "Use of Hardcoded Cryptographic Keys in Code", "weakness": "MASWE-0003", "masvs": "MASVS-CRYPTO-2"},
+    "MASTG-TEST-0221": {"name": "Broken Symmetric Encryption Algorithms", "weakness": "MASWE-0007", "masvs": "MASVS-CRYPTO-1"},
+    "MASTG-TEST-0226": {"name": "Debuggable Flag Enabled in the AndroidManifest", "weakness": "MASWE-0063", "masvs": "MASVS-RESILIENCE-4"},
+    "MASTG-TEST-0227": {"name": "Debugging Enabled for WebViews", "weakness": "MASWE-0063", "masvs": "MASVS-RESILIENCE-4"},
+    "MASTG-TEST-0232": {"name": "Broken Symmetric Encryption Modes", "weakness": "MASWE-0007", "masvs": "MASVS-CRYPTO-1"},
+    "MASTG-TEST-0235": {"name": "Android App Configurations Allowing Cleartext Traffic", "weakness": "MASWE-0026", "masvs": "MASVS-NETWORK-1"},
+    "MASTG-TEST-0252": {"name": "References to Local File Access in WebViews", "weakness": "MASWE-0034", "masvs": "MASVS-PLATFORM-2"},
+    "MASTG-TEST-0254": {"name": "Dangerous App Permissions", "weakness": "MASWE-0066", "masvs": "MASVS-PRIVACY-1"},
+    "MASTG-TEST-0262": {"name": "References to Backup Configurations Not Excluding Sensitive Data", "weakness": "MASWE-0006", "masvs": "MASVS-STORAGE-2"},
+    "MASTG-TEST-0284": {"name": "Incorrect SSL Error Handling in WebViews", "weakness": "MASWE-0027", "masvs": "MASVS-NETWORK-1"},
+    "MASTG-TEST-0287": {"name": "Runtime Storage of Unencrypted Data via the SharedPreferences API", "weakness": "MASWE-0001", "masvs": "MASVS-STORAGE-1"},
+    "MASTG-TEST-0309": {"name": "References to Reused Initialization Vectors in Symmetric Encryption", "weakness": "MASWE-0007", "masvs": "MASVS-CRYPTO-1"},
+    "MASTG-TEST-0355": {"name": "References to Unauthorized Database Access through Content Providers", "weakness": "MASWE-0018", "masvs": "MASVS-PLATFORM-1"},
+    "MASTG-TEST-0364": {"name": "Exported And Unprotected Activities That Expose Sensitive Functionality", "weakness": "MASWE-0018", "masvs": "MASVS-PLATFORM-1"},
+    "MASTG-TEST-0365": {"name": "Exported And Unprotected Services That Expose Sensitive Functionality", "weakness": "MASWE-0018", "masvs": "MASVS-PLATFORM-1"},
+    "MASTG-TEST-0366": {"name": "Exported And Unprotected Broadcast Receivers That Expose Sensitive Functionality", "weakness": "MASWE-0018", "masvs": "MASVS-PLATFORM-1"}
+  }
+}

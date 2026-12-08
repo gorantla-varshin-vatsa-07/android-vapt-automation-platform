@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}New assessment · Assessment Manager{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="crumbs"><a href="/">Dashboard</a><span class="sep">/</span>New assessment</p>
+  <h1>New assessment</h1><p class="sub">Create the assessment record first; you upload the APK on the next page.</p></div></div>
+<section style="max-width:720px">
+{% for e in errors %}<p class="error">{{ icon('alert') }}<span>{{ e }}</span></p>{% endfor %}
+<form method="post" action="/projects" class="stack">
+  <label>Name <input name="name" required maxlength="200" value="{{ form.name or '' }}" placeholder="e.g. Binary Eye 1.75.4 review"></label>
+  <label>Client <input name="client" maxlength="200" value="{{ form.client or '' }}" placeholder="Optional"></label>
+  <label>Description <textarea name="description" rows="4" placeholder="Scope, target version, test window (optional)">{{ form.description or '' }}</textarea></label>
+  <p class="hint">Only assess applications you are authorised to test.</p>
+  <div><button type="submit">{{ icon('plus') }}<span>Create project</span></button>
+    <a href="/" class="button secondary">Cancel</a></div>
+</form>
+</section>
+{% endblock %}
